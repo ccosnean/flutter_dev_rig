@@ -1,29 +1,79 @@
 # network_dev_rig
 
-The Dev Rig network inspector. Depends on `flutter_dev_rig` and Flutter, not Dio.
+A network inspector screen for Flutter apps. Browse captured requests, explore JSON,
+find failed and slow calls, decode JWTs, and copy requests as JSON or cURL.
 
-![Dev Rig network inspector](https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/docs/images/inspector-desktop-dark.png)
+![Dev Rig network inspector showing sample requests](https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/docs/images/inspector-desktop-dark.png)
 
-```dart
-import 'package:network_dev_rig/network_dev_rig.dart';
+It's part of Dev Rig. Start with [flutter_dev_rig](https://pub.dev/packages/flutter_dev_rig), which has the
+complete setup example. This package shows traffic; [dio_dev_rig](https://pub.dev/packages/dio_dev_rig)
+records it.
 
-Navigator.of(context).push(MaterialPageRoute<void>(
-  builder: (_) => NetworkInspectorScreen(session: session),
-));
+## Install
+
+```sh
+flutter pub add flutter_dev_rig network_dev_rig dio_dev_rig
 ```
 
-The caller owns/closes the session. The inspector supports a resizable desktop
-split, mobile detail routes, dark/light themes, filters, grouping, policy-aware clipboard
-exports and a searchable, fully expanded pretty JSON explorer. Public reusable widgets include
-NetworkRequestDetails(record: record), NetworkSessionSummary(session: session)
-and JsonExplorer(text: capturedJson). Models and themes come from `flutter_dev_rig`.
-`package:network_dev_rig/analysis.dart` exposes the JSON index, JWT decoding,
-recognizers and traffic queries without Flutter, for command-line tools.
+## Use
 
-The session selects redacted or full-content capture. For standalone widgets, pass
-`redactionPolicy: const RedactionPolicy.none()` when inspecting full-content data.
-JWT actions decode header/claims locally without verifying signatures. There is no global navigator key, telemetry, network
-client, DevTools bridge or response substitution inside this package.
+Open the inspector with the same session your interceptor records into:
 
-Run the [repository showcase](https://github.com/ccosnean/flutter_dev_rig#try-the-showcase) for synthetic and real local
-HTTP examples. This is a preview release; the API may change. MIT licensed. See [LICENSE](LICENSE).
+```dart
+if (devRigEnabled) {
+  Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => NetworkInspectorScreen(session: session),
+  ));
+}
+```
+
+`devRigEnabled` and `NetworkSession` come from
+[flutter_dev_rig](https://pub.dev/packages/flutter_dev_rig). Your app owns the session and closes it.
+
+The inspector has a resizable split view on desktop, separate detail pages on phones,
+light and dark themes, filters, and grouping by endpoint or path.
+
+To group paths that contain IDs, describe them:
+
+```dart
+NetworkInspectorScreen(
+  session: session,
+  endpointRules: [
+    EndpointRule(pattern: RegExp(r'^/users/[^/]+$'), template: '/users/:id'),
+  ],
+)
+```
+
+## Use the parts separately
+
+- `NetworkRequestDetails(record: record)` shows one request.
+- `NetworkSessionSummary(session: session)` shows a session overview.
+- `JsonExplorer(text: json)` is a searchable JSON viewer.
+
+`NetworkRequestDetails` and `JsonExplorer` redact by default. Pass
+`redactionPolicy: const RedactionPolicy.none()` to show full content.
+
+Command-line tools can import `package:network_dev_rig/analysis.dart` for the JSON
+index, JWT decoding, value recognizers and traffic queries. It doesn't import Flutter.
+
+## Good to know
+
+- JWTs are decoded on the device. Signatures aren't verified.
+- The package has no telemetry and makes no network requests.
+
+## The Dev Rig packages
+
+| Package | What it does |
+| --- | --- |
+| [flutter_dev_rig](https://pub.dev/packages/flutter_dev_rig) | The main package: build switch and theme. Start here. |
+| **network_dev_rig** (this package) | The network inspector screen, JSON explorer and JWT decoding. |
+| [dio_dev_rig](https://pub.dev/packages/dio_dev_rig) | Records the traffic of a Dio client. |
+| [dev_rig_core](https://pub.dev/packages/dev_rig_core) | Shared pure Dart base: session, redaction and export. Installed for you. |
+
+## More
+
+- [Full guide and showcase app](https://github.com/ccosnean/flutter_dev_rig#readme)
+- [Privacy and redaction](https://github.com/ccosnean/flutter_dev_rig/blob/main/docs/privacy.md)
+- [Report an issue](https://github.com/ccosnean/flutter_dev_rig/issues)
+
+This is a preview release, so the API may change. MIT licensed.

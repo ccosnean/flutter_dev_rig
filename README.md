@@ -197,10 +197,10 @@ See [privacy](docs/privacy.md) for the exact boundaries.
 
 | Package | Depends on | Responsibility |
 | --- | --- | --- |
-| `flutter_dev_rig` | `dev_rig_core`, Flutter | The main package: build flag and theme. Re-exports `dev_rig_core` |
-| `network_dev_rig` | `flutter_dev_rig`, `dev_rig_core`, Flutter | Inspector, JSON explorer, JWT decoding, recognizers, filters and grouping |
-| `dio_dev_rig` | `dev_rig_core`, Dio | Non-invasive traffic capture |
-| `dev_rig_core` | Dart SDK only | Models, sanitization, session store, recording format, JSON/cURL export |
+| [`flutter_dev_rig`](https://pub.dev/packages/flutter_dev_rig) | `dev_rig_core`, Flutter | The main package: build flag and theme. Re-exports `dev_rig_core` |
+| [`network_dev_rig`](https://pub.dev/packages/network_dev_rig) | `flutter_dev_rig`, `dev_rig_core`, Flutter | Inspector, JSON explorer, JWT decoding, recognizers, filters and grouping |
+| [`dio_dev_rig`](https://pub.dev/packages/dio_dev_rig) | `dev_rig_core`, Dio | Non-invasive traffic capture |
+| [`dev_rig_core`](https://pub.dev/packages/dev_rig_core) | Dart SDK only | Models, sanitization, session store, recording format, JSON/cURL export |
 
 New tools follow the same naming, such as `location_dev_rig`, and are added when
 they're built. Command-line tools can import `package:network_dev_rig/analysis.dart`,

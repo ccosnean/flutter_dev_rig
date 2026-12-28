@@ -1,27 +1,68 @@
 # dio_dev_rig
 
-Non-invasive Dio capture, depending only on Dio and dev_rig_core.
+A [Dio](https://pub.dev/packages/dio) interceptor that records requests, responses and errors for Dev Rig,
+without changing them.
 
-```dart
-import 'package:dio_dev_rig/dio_dev_rig.dart';
+It's part of Dev Rig. Start with [flutter_dev_rig](https://pub.dev/packages/flutter_dev_rig), which has the
+complete setup example. This package records traffic;
+[network_dev_rig](https://pub.dev/packages/network_dev_rig) shows it.
 
-final capture = DevRigDioInterceptor(session: session);
-dio.interceptors.add(capture);
-// Remove it when appropriate; the caller owns Dio and the session.
-// dio.interceptors.remove(capture);
+## Install
+
+```sh
+flutter pub add dio flutter_dev_rig network_dev_rig dio_dev_rig
 ```
 
-Enable the session explicitly in an authorized debug/test build. Requests,
-responses, errors and extra maps are not changed. The observer does not retry or
-consume streams. Headers, queries and inspectable bodies follow the session policy.
-`RedactionPolicy.none()` preserves credentials and string error messages; the
-default policy redacts them. File names/content, binary and stream content remain
-omitted without consuming uploads or responses.
+## Use
 
-Append after request-mutating interceptors. Later cloning of RequestOptions,
-concurrent reuse of the same options object or short-circuiting hooks can limit
-capture. Redirect hops are not separate attempts. Browser captures are subject to
-CORS/header visibility. observerErrorCount counts internal failures without secrets.
+```dart
+final session = NetworkSession(captureEnabled: true);
+final dio = Dio();
 
-See the [repository README](https://github.com/ccosnean/flutter_dev_rig#readme) for setup, privacy limits and the local
-HTTP smoke test. This is a preview release; the API may change. MIT licensed. See [LICENSE](LICENSE).
+if (devRigEnabled) {
+  dio.interceptors.add(DevRigDioInterceptor(session: session));
+}
+```
+
+`devRigEnabled` and `NetworkSession` come from
+[flutter_dev_rig](https://pub.dev/packages/flutter_dev_rig). Add the interceptor after any that modify
+requests, so it records what they changed. Your app owns and closes both Dio and the
+session.
+
+This package doesn't need Flutter. In a pure Dart project, use it with
+[dev_rig_core](https://pub.dev/packages/dev_rig_core), which provides `NetworkSession`.
+
+## What it records
+
+- URL, method, status, headers, query, duration, and text or JSON bodies within the
+  session's size limits.
+- Credentials are redacted by default. `RedactionPolicy.none()` on the session keeps
+  them, along with error messages.
+- File, binary and stream content is left out, and streams are never consumed.
+
+It doesn't retry requests or write to `RequestOptions.extra`.
+
+## Limits
+
+- Later interceptors that clone `RequestOptions` or stop the remaining callbacks can
+  hide traffic, as can using one options object for several requests at once.
+- Redirect hops aren't recorded separately.
+- In browsers, CORS limits which headers are visible.
+- `observerErrorCount` counts the interceptor's own internal failures.
+
+## The Dev Rig packages
+
+| Package | What it does |
+| --- | --- |
+| [flutter_dev_rig](https://pub.dev/packages/flutter_dev_rig) | The main package: build switch and theme. Start here. |
+| [network_dev_rig](https://pub.dev/packages/network_dev_rig) | The network inspector screen, JSON explorer and JWT decoding. |
+| **dio_dev_rig** (this package) | Records the traffic of a Dio client. |
+| [dev_rig_core](https://pub.dev/packages/dev_rig_core) | Shared pure Dart base: session, redaction and export. Installed for you. |
+
+## More
+
+- [Full guide and showcase app](https://github.com/ccosnean/flutter_dev_rig#readme)
+- [Privacy and redaction](https://github.com/ccosnean/flutter_dev_rig/blob/main/docs/privacy.md)
+- [Report an issue](https://github.com/ccosnean/flutter_dev_rig/issues)
+
+This is a preview release, so the API may change. MIT licensed.

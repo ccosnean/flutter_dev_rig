@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Rewrote the package READMEs with a clearer description, a complete setup example and
+  links between the packages.
+
 ## 0.1.0-dev.0 — inspector preview
 
 - Renamed from AppNetwork to Dev Rig and split into `flutter_dev_rig`, `network_dev_rig`,
