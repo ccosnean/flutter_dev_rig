@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:dev_rig/dev_rig.dart';
+import 'package:dev_rig_core/dev_rig_core.dart';
 import 'package:dev_rig_showcase/sample_traffic.dart';
 import 'package:network_dev_rig/analysis.dart';
 

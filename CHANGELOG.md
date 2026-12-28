@@ -3,7 +3,7 @@
 ## 0.1.0-dev.0 — inspector preview
 
 - Renamed from AppNetwork to Dev Rig and split into `flutter_dev_rig`, `network_dev_rig`,
-  `dio_dev_rig` and `dev_rig`. Public classes lost their `AppNetwork` prefix.
+  `dio_dev_rig` and `dev_rig_core`. Public classes lost their `AppNetwork` prefix.
 - `devRigEnabled` build flag, set with `--dart-define=DEV_RIG`, off in release builds.
 - Dio 5.10 is supported as well as 5.11.
 - Full-content capture via `RedactionPolicy.none()`; showcase and quickstart use it.

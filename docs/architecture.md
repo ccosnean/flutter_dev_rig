@@ -6,14 +6,14 @@ flowchart BT
   showcase --> main[flutter_dev_rig]
   showcase --> dio[dio_dev_rig]
   network --> main
-  network --> base[dev_rig]
+  network --> base[dev_rig_core]
   main --> base
   dio --> base
   dio --> transport[Dio]
   main --> framework[Flutter]
 ```
 
-`dev_rig` is the shared base. It has no runtime dependencies beyond Dart and imports
+`dev_rig_core` is the shared base. It has no runtime dependencies beyond Dart and imports
 neither Flutter nor Dio. `flutter_dev_rig` is the package every app adds; it holds the
 build flag and theme, and knows nothing about individual tools. Tools such as
 `network_dev_rig` build on it. Adapters such as `dio_dev_rig` depend only on the base,

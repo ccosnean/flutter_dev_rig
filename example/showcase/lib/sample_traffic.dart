@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:dev_rig/dev_rig.dart';
+import 'package:dev_rig_core/dev_rig_core.dart';
 
 /// Deterministic, explicitly synthetic fixtures. They never send requests.
 void loadSampleTraffic(NetworkSession session, {int count = 18}) {

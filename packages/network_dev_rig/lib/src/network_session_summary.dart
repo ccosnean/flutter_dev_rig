@@ -1,4 +1,4 @@
-import 'package:dev_rig/dev_rig.dart';
+import 'package:dev_rig_core/dev_rig_core.dart';
 import 'package:flutter/material.dart';
 
 /// A compact read-only summary for embedding outside the full inspector.

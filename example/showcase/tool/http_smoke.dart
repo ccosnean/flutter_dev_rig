@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:dev_rig/dev_rig.dart';
+import 'package:dev_rig_core/dev_rig_core.dart';
 import 'package:dio/dio.dart';
 import 'package:dio_dev_rig/dio_dev_rig.dart';
 

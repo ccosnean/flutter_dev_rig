@@ -1,7 +1,7 @@
 # flutter_dev_rig
 
 The main Dev Rig package, which every Flutter app using Dev Rig adds. It re-exports
-the `dev_rig` base and provides:
+the `dev_rig_core` base and provides:
 
 - `devRigEnabled`: a compile-time constant that is on in debug and profile builds and
   off in release builds. Override it with `--dart-define=DEV_RIG=true` or `false`.

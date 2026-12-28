@@ -4,7 +4,7 @@ import 'dart:io';
 void main() {
   final errors = <String>[];
   final forbidden = <String, Set<String>>{
-    'dev_rig': {
+    'dev_rig_core': {
       'flutter',
       'dio',
       'dio_dev_rig',

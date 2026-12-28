@@ -110,4 +110,4 @@ not an untrusted-file size/depth gate or a sanitization boundary. Bound incoming
 file size before JSON decoding if an import workflow is introduced later.
 
 The executable round-trip and rejection cases are in
-`packages/dev_rig/test/wire_format_test.dart`.
+`packages/dev_rig_core/test/wire_format_test.dart`.

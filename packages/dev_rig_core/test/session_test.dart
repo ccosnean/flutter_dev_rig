@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:dev_rig/dev_rig.dart';
+import 'package:dev_rig_core/dev_rig_core.dart';
 import 'package:test/test.dart';
 
 RequestSnapshot request([String path = '/items']) =>

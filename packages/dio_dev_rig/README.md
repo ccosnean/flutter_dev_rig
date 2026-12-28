@@ -1,6 +1,6 @@
 # dio_dev_rig
 
-Non-invasive Dio capture, depending only on Dio and dev_rig.
+Non-invasive Dio capture, depending only on Dio and dev_rig_core.
 
 ```dart
 import 'package:dio_dev_rig/dio_dev_rig.dart';

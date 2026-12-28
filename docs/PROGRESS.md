@@ -9,9 +9,9 @@ planning document that isn't in this repository.
 | Before | Now |
 | --- | --- |
 | `app_network_flutter` | `network_dev_rig`; its theme moved to `flutter_dev_rig` |
-| `app_network_core` | `dev_rig`; its JSON, JWT, recognizer and query code moved to `network_dev_rig` |
+| `app_network_core` | `dev_rig_core`; its JSON, JWT, recognizer and query code moved to `network_dev_rig` |
 | `app_network_dio` | `dio_dev_rig` |
-| — | `flutter_dev_rig`: build flag and theme, re-exports `dev_rig` |
+| — | `flutter_dev_rig`: build flag and theme, re-exports `dev_rig_core` |
 | `AppNetworkInspector` | `NetworkInspectorScreen` |
 | `AppNetworkDioInterceptor` | `DevRigDioInterceptor` |
 | `AppNetworkTheme` | `DevRigTheme` |
@@ -21,7 +21,7 @@ planning document that isn't in this repository.
 
 Checked on Flutter 3.47.9 / Dart 3.13.7, macOS arm64:
 
-- Analysis is clean and all 94 tests pass: 36 `dev_rig`, 22 `dio_dev_rig`,
+- Analysis is clean and all 94 tests pass: 36 `dev_rig_core`, 22 `dio_dev_rig`,
   1 `flutter_dev_rig`, 33 `network_dev_rig`, 2 showcase. One more `flutter_dev_rig`
   test runs only when `DEV_RIG` is set, and passes with it off.
 - The real HTTP smoke test passes with redacted and full content, 28 requests each.

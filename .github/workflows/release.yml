@@ -1,0 +1,92 @@
+# Pushing a tag such as v0.1.0 tests, publishes all packages to pub.dev and
+# creates the GitHub release. See "Releasing" in CONTRIBUTING.md.
+name: Release
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+*'] # pub.dev tag pattern: v{{version}}
+permissions:
+  contents: read
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.47.9'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Check versions and extract release notes
+        run: |
+          mkdir dist
+          dart run tools/release.dart --verify "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
+          mv "$RUNNER_TEMP/notes.md" dist/notes.md
+      - name: Validate and archive packages
+        run: |
+          mv dist "$RUNNER_TEMP/dist"
+          for package in dev_rig_core flutter_dev_rig dio_dev_rig network_dev_rig; do
+            dart pub publish --dry-run --directory="packages/$package"
+            dart pub publish --skip-validation --directory="packages/$package" \
+              --to-archive="$RUNNER_TEMP/dist/$package.tar.gz"
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: ${{ runner.temp }}/dist
+          if-no-files-found: error
+
+  publish:
+    needs: [test, package]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write # Short-lived pub.dev login; no stored secret.
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: dart-lang/setup-dart@v1
+      - name: Publish to pub.dev
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          for package in dev_rig_core flutter_dev_rig dio_dev_rig network_dev_rig; do
+            # Skipping published versions makes a failed release safe to re-run.
+            code=$(curl -sS -o /dev/null -w '%{http_code}' \
+              "https://pub.dev/api/packages/$package/versions/$version")
+            case "$code" in
+              200) echo "$package $version is already published." ;;
+              404) dart pub publish --from-archive="dist/$package.tar.gz" --force ;;
+              *) echo "pub.dev returned $code for $package" >&2; exit 1 ;;
+            esac
+          done
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - name: Create the GitHub release
+        run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists."
+            exit 0
+          fi
+          flags=()
+          [[ "$GITHUB_REF_NAME" == *-* ]] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "Dev Rig ${GITHUB_REF_NAME#v}" \
+            --notes-file dist/notes.md "${flags[@]}"

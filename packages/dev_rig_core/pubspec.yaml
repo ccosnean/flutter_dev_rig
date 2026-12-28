@@ -1,8 +1,8 @@
-name: dev_rig
+name: dev_rig_core
 description: Pure Dart base shared by the Dev Rig packages. Captured events, redaction, a bounded session store and a portable recording format.
 version: 0.1.0-dev.0
 homepage: https://anotherit.company
-repository: https://github.com/ccosnean/flutter_dev_rig/tree/main/packages/dev_rig
+repository: https://github.com/ccosnean/flutter_dev_rig/tree/main/packages/dev_rig_core
 issue_tracker: https://github.com/ccosnean/flutter_dev_rig/issues
 topics:
   - debugging

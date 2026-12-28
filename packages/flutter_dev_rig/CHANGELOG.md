@@ -4,4 +4,4 @@
 
 - First preview release.
 - `devRigEnabled` build flag, off in release builds, and optional light and dark
-  themes. Re-exports `dev_rig`.
+  themes. Re-exports `dev_rig_core`.

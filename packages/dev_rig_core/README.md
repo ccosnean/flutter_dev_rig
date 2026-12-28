@@ -1,4 +1,4 @@
-# dev_rig
+# dev_rig_core
 
 The pure Dart base shared by the Dev Rig packages: models, sanitization, bounded
 session storage, the portable recording format and safe JSON/POSIX cURL formatters.
@@ -17,7 +17,7 @@ final safeJson = exportRecording(session.snapshot());
 session.close();
 ```
 
-Import `package:dev_rig/dev_rig.dart`. Recording defaults to off.
+Import `package:dev_rig_core/dev_rig_core.dart`. Recording defaults to off.
 The session applies its capture policy before retention. Use
 `redactionPolicy: const RedactionPolicy.none()` for full-content inspection.
 Formatters accept `policy: const RedactionPolicy.none()` to preserve captured content. Structural model constructors and wire
