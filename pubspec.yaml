@@ -1,6 +1,6 @@
 name: flutter_dev_rig
 description: In-app developer tools for Flutter that stay out of production builds. Inspect Dio network traffic, explore JSON, decode JWTs and copy requests as cURL.
-version: 0.1.0-dev.0
+version: 0.1.0-dev.1
 homepage: https://anotherit.company
 repository: https://github.com/ccosnean/flutter_dev_rig
 issue_tracker: https://github.com/ccosnean/flutter_dev_rig/issues

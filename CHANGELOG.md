@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-dev.1
 
 - Dev Rig is now one package. `flutter_dev_rig` includes everything from
   `network_dev_rig`, `dio_dev_rig` and `dev_rig_core`, which are discontinued.
