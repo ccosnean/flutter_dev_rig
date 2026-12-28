@@ -1,4 +1,4 @@
-# Pushing a tag such as v0.1.0 tests, publishes all packages to pub.dev and
+# Pushing a tag such as v0.1.0 tests, publishes to pub.dev and
 # creates the GitHub release. See "Releasing" in CONTRIBUTING.md.
 name: Release
 on:
@@ -23,19 +23,14 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - name: Check versions and extract release notes
+      - name: Check the version and extract release notes
         run: |
-          mkdir dist
-          dart run tools/release.dart --verify "$GITHUB_REF_NAME" > "$RUNNER_TEMP/notes.md"
-          mv "$RUNNER_TEMP/notes.md" dist/notes.md
-      - name: Validate and archive packages
+          mkdir "$RUNNER_TEMP/dist"
+          dart run tools/release.dart --verify "$GITHUB_REF_NAME" > "$RUNNER_TEMP/dist/notes.md"
+      - name: Validate and archive the package
         run: |
-          mv dist "$RUNNER_TEMP/dist"
-          for package in dev_rig_core flutter_dev_rig dio_dev_rig network_dev_rig; do
-            dart pub publish --dry-run --directory="packages/$package"
-            dart pub publish --skip-validation --directory="packages/$package" \
-              --to-archive="$RUNNER_TEMP/dist/$package.tar.gz"
-          done
+          dart pub publish --dry-run
+          dart pub publish --skip-validation --to-archive="$RUNNER_TEMP/dist/package.tar.gz"
       - uses: actions/upload-artifact@v7
         with:
           name: dist
@@ -56,16 +51,14 @@ jobs:
       - name: Publish to pub.dev
         run: |
           version="${GITHUB_REF_NAME#v}"
-          for package in dev_rig_core flutter_dev_rig dio_dev_rig network_dev_rig; do
-            # Skipping published versions makes a failed release safe to re-run.
-            code=$(curl -sS -o /dev/null -w '%{http_code}' \
-              "https://pub.dev/api/packages/$package/versions/$version")
-            case "$code" in
-              200) echo "$package $version is already published." ;;
-              404) dart pub publish --from-archive="dist/$package.tar.gz" --force ;;
-              *) echo "pub.dev returned $code for $package" >&2; exit 1 ;;
-            esac
-          done
+          # Skipping a published version makes a failed release safe to re-run.
+          code=$(curl -sS -o /dev/null -w '%{http_code}' \
+            "https://pub.dev/api/packages/flutter_dev_rig/versions/$version")
+          case "$code" in
+            200) echo "$version is already published." ;;
+            404) dart pub publish --from-archive=dist/package.tar.gz --force ;;
+            *) echo "pub.dev returned $code" >&2; exit 1 ;;
+          esac
 
   github-release:
     needs: publish

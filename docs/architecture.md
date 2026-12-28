@@ -1,31 +1,26 @@
 # Architecture
 
+Dev Rig is one package with separate layers under `lib/src`:
+
 ```mermaid
 flowchart BT
-  showcase[example/showcase] --> network[network_dev_rig]
-  showcase --> main[flutter_dev_rig]
-  showcase --> dio[dio_dev_rig]
-  network --> main
-  network --> base[dev_rig_core]
-  main --> base
-  dio --> base
-  dio --> transport[Dio]
-  main --> framework[Flutter]
+  network[network: inspector, JSON explorer] --> analysis[network/analysis]
+  network --> core[core: models, redaction, session, export]
+  analysis --> core
+  dio[dio: capture] --> core
+  app[app: build flag, theme]
 ```
 
-`dev_rig_core` is the shared base. It has no runtime dependencies beyond Dart and imports
-neither Flutter nor Dio. `flutter_dev_rig` is the package every app adds; it holds the
-build flag and theme, and knows nothing about individual tools. Tools such as
-`network_dev_rig` build on it. Adapters such as `dio_dev_rig` depend only on the base,
-so an app pulls in Dio support only if it uses Dio. The app chooses its adapters and
-owns their lifetime.
+`flutter_dev_rig.dart` exports everything. `headless.dart` exports `core`, `dio` and
+`network/analysis`, which are free of Flutter, for command-line scripts.
 
-Inside `network_dev_rig`, JSON indexing, JWT decoding, recognizers and traffic queries
-are free of Flutter and exposed through `analysis.dart` for command-line use.
+It's one package because Dart code an app doesn't reach is dropped from release builds,
+so splitting it wouldn't make apps smaller. The cost is that every app resolves Dio, even
+if it doesn't use it. Native plugin code and assets aren't tree-shaken, so a future tool
+that needs them belongs in its own package.
 
-`tools/check_boundaries.dart` guards these dependencies, cross-package src imports,
-Flutter imports in the analysis code, and unconditional dart:io imports in public
-library implementations.
+`tools/check_boundaries.dart` guards the imports between layers and unconditional
+dart:io imports.
 
 ```mermaid
 flowchart LR
@@ -86,10 +81,9 @@ with RedactionPolicy.none(); the inspector passes that policy through details,
 decoding and export without changing the portable record schema.
 
 The local demo API under tools/ uses dart:io outside the shared libraries. It
-supports actual HTTP tests but is not a stubbing engine inside any package.
+supports actual HTTP tests but is not a stubbing engine inside the package.
 Synthetic showcase fixtures use the same session store with explicit provenance.
 
-Tooling uses [Dart pub workspaces](https://dart.dev/tools/pub/workspaces).
 The implemented adapter follows the pinned
 [Dio interceptor API](https://pub.dev/documentation/dio/latest/dio/Interceptor-class.html).
 The v1 recording schema remains framework neutral; no future DevTools transport,

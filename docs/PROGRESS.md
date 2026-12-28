@@ -1,6 +1,12 @@
 # Dev Rig progress
 
-## Current update — Dev Rig packages (2026-12-28)
+## Current update — one package
+
+The four packages were merged into `flutter_dev_rig`, at the root of this repository.
+The showcase moved from `example/showcase` to `example`. Sections below describe the
+earlier layouts.
+
+## Dev Rig packages (2026-12-28)
 
 AppNetwork is now Dev Rig, released under the MIT license. Everything below this
 section is history: it keeps the old names and licensing notes, and mentions a

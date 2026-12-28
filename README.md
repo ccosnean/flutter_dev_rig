@@ -1,92 +1,86 @@
-# Dev Rig
+# flutter_dev_rig
 
-Developer tools for Flutter apps, starting with a network inspector for Dio:
-capture traffic, inspect nested JSON, find failures and slow calls, decode JWTs,
-and copy captured records into a bug report.
+Developer tools that live inside your Flutter app and stay out of your production
+builds.
 
-**Preview.** The inspector works. The in-app menu that will open it
-isn't built yet, so for now your app opens the inspector screen itself. See
-[PROGRESS](docs/PROGRESS.md) for what's checked and what's next.
+The first tool is a network inspector: see every request your app makes, explore the
+JSON, find failed and slow calls, decode JWTs, and copy a request as cURL, all on the
+device you're testing on.
 
-![Dev Rig desktop inspector](docs/images/inspector-desktop-dark.png)
+![Dev Rig network inspector showing sample requests](https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/docs/images/inspector-desktop-dark.png)
 
-Screenshots are rendered from the actual showcase widgets with Flutter's test
-renderer and SDK fonts. They are not browser or device screenshots.
+It's one package with one import. Whatever your app doesn't use is dropped from release
+builds by the compiler.
 
-## Try the showcase
-
-Use Flutter **3.47.9** / Dart **3.13.7** (the tested stable toolchain):
+## Install
 
 ```sh
-flutter pub get
-cd example/showcase
-flutter run -d chrome
+flutter pub add flutter_dev_rig dio
 ```
 
-It opens with 18 explicitly synthetic records and redaction disabled. Select a
-request to inspect it. JSON opens fully expanded, formatted with quoted keys,
-braces, brackets and commas. Long values wrap by default. Use the JWT action beside a token, or **Request →
-Headers → Decode JWT**, to inspect headers, claims and timestamps locally.
-The science/flask menu loads more sample traffic or 1,200 records for a stress
-check. The sun/moon button changes theme; Pause and the session menu control
-recording, clearing and JSON export.
-
-To inspect real local HTTP traffic, run this from another terminal at the repo
-root:
-
-```sh
-dart run tools/demo_server.dart
-```
-
-Then choose **Showcase traffic → Run real local HTTP requests**. The local API
-listens on port 6061 and demonstrates JSON, HTTP 422/503, redirects, large/binary
-bodies, a slow call and cancellation. **Run 20 parallel local requests** exercises
-correlation. No external API account or credentials are needed. Synthetic records
-are labeled `showcase-fixture`; real Dio captures are labeled `dio` in details.
-
-The web runner is checked in. Native runners and physical-device checks are not
-included. For another backend address, run with
-`--dart-define=DEV_RIG_DEMO_URL=http://your-test-host:6061`.
-
-## Use it in your Flutter app
-
-```yaml
-dependencies:
-  dio: ^5.10.0
-  dio_dev_rig: ^0.1.0-dev.0
-  flutter_dev_rig: ^0.1.0-dev.0
-  network_dev_rig: ^0.1.0-dev.0
-```
+## Use
 
 ```dart
 import 'package:dio/dio.dart';
-import 'package:dio_dev_rig/dio_dev_rig.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dev_rig/flutter_dev_rig.dart';
-import 'package:network_dev_rig/network_dev_rig.dart';
 
-final session = NetworkSession(
-  captureEnabled: true,
-  redactionPolicy: const RedactionPolicy.none(),
-);
+// Holds the captured requests in memory. Capture is off unless you enable it.
+final session = NetworkSession(captureEnabled: true);
 final dio = Dio();
 
-// Once, at startup:
-if (devRigEnabled) {
-  dio.interceptors.add(DevRigDioInterceptor(session: session));
+void main() {
+  if (devRigEnabled) {
+    dio.interceptors.add(DevRigDioInterceptor(session: session));
+  }
+  runApp(const MaterialApp(home: HomePage()));
 }
 
-// From a button or gesture; no global navigator key is needed:
-if (devRigEnabled) {
-  Navigator.of(context).push(MaterialPageRoute<void>(
-    builder: (_) => NetworkInspectorScreen(session: session),
-  ));
-}
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
 
-// The owner closes these when its application/session scope ends.
-// dio.close();
-// session.close();
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: Center(
+      child: FilledButton(
+        onPressed: () => dio.get<Object?>('https://pub.dev/api/packages/dio'),
+        child: const Text('Send a request'),
+      ),
+    ),
+    floatingActionButton: devRigEnabled
+        ? FloatingActionButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => NetworkInspectorScreen(session: session),
+              ),
+            ),
+            child: const Icon(Icons.bug_report),
+          )
+        : null,
+  );
+}
 ```
+
+Send a request, then tap the bug button to inspect it. You choose how the inspector
+opens; a built-in menu and gesture are planned but don't exist yet.
+
+Credentials such as `Authorization` headers and tokens are redacted before they're
+stored. To see the real values while debugging, create the session with
+`redactionPolicy: const RedactionPolicy.none()`.
+
+## Keep it out of production
+
+Put every use of Dev Rig behind `if (devRigEnabled) { … }` or
+`devRigEnabled ? … : …`, as above. The compiler can then drop the code from release
+builds. Dev Rig doesn't check the switch for you: code outside those guards ships.
+
+To include Dev Rig in a release build, such as staging:
+
+```sh
+flutter build apk --dart-define=DEV_RIG=true
+```
+
+## What Dio capture sees
 
 Append the capture interceptor after request-mutating interceptors when you want
 to observe their changes. It uses private weak request identity; it does not write
@@ -94,19 +88,6 @@ into `RequestOptions.extra`, replace responses, consume streams, retry, or alter
 Dio's error handling. Later interceptors that clone request options or short-circuit
 remaining callbacks can limit what it observes. Redirect hops are not separate
 attempts. Browser visibility is subject to CORS and browser header restrictions.
-
-`NetworkSession()` starts with capture off, so pass `captureEnabled: true` as above.
-The showcase deliberately enables capture in its isolated demonstration app.
-
-### Keep it out of production
-
-`devRigEnabled` is a compile-time constant: on in debug and profile builds, off in
-release builds. To include Dev Rig in a release build, such as staging, pass
-`--dart-define=DEV_RIG=true` or set it in your `--dart-define-from-file` file.
-
-The compiler removes only code it can prove is unreachable, so keep every use
-inside `if (devRigEnabled) { … }` or `devRigEnabled ? … : …`. The packages don't
-check the flag for you: code outside those guards ships.
 
 ## Inspector workflows
 
@@ -150,7 +131,7 @@ Use Ctrl/Cmd+F to focus traffic search and Alt+Up/Down to change desktop selecti
 
 ## Privacy and limits
 
-The showcase and quickstart use `RedactionPolicy.none()` so headers, query values,
+With `RedactionPolicy.none()`, which the showcase uses, headers, query values,
 body fields and token contents remain visible. Copy/export from the inspector uses
 the same policy. Base64 previews also preserve decoded content in this mode.
 Size, depth, node and retention limits still apply; streams are not consumed and
@@ -193,31 +174,55 @@ review exports before sharing. Explicit `allowUnstructuredText: true` enables
 bounded pattern-scrubbed text, with weaker guarantees for arbitrary prose.
 See [privacy](docs/privacy.md) for the exact boundaries.
 
-## Packages and checks
+## Try the showcase
 
-| Package | Depends on | Responsibility |
-| --- | --- | --- |
-| [`flutter_dev_rig`](https://pub.dev/packages/flutter_dev_rig) | `dev_rig_core`, Flutter | The main package: build flag and theme. Re-exports `dev_rig_core` |
-| [`network_dev_rig`](https://pub.dev/packages/network_dev_rig) | `flutter_dev_rig`, `dev_rig_core`, Flutter | Inspector, JSON explorer, JWT decoding, recognizers, filters and grouping |
-| [`dio_dev_rig`](https://pub.dev/packages/dio_dev_rig) | `dev_rig_core`, Dio | Non-invasive traffic capture |
-| [`dev_rig_core`](https://pub.dev/packages/dev_rig_core) | Dart SDK only | Models, sanitization, session store, recording format, JSON/cURL export |
-
-New tools follow the same naming, such as `location_dev_rig`, and are added when
-they're built. Command-line tools can import `package:network_dev_rig/analysis.dart`,
-which doesn't need Flutter.
+Use Flutter **3.47.9** / Dart **3.13.7** (the tested stable toolchain):
 
 ```sh
-bash tools/check.sh
-dart run example/showcase/tool/http_smoke.dart --full # requires local demo API
-dart run example/showcase/tool/http_smoke.dart        # redacted policy check
+cd example
+flutter run -d chrome
 ```
 
-The quality script checks formatting, boundaries, analyzers, unit/widget tests and
-web compilation. [PROGRESS](docs/PROGRESS.md) lists exact results and remaining
-manual checks. [Architecture](docs/architecture.md), [wire v1](docs/wire-format-v1.md),
-[UX notes](docs/ux-spec.md), and [changelog](CHANGELOG.md) describe the implementation.
+It opens with 18 explicitly synthetic records and redaction disabled. Select a
+request to inspect it. JSON opens fully expanded, formatted with quoted keys,
+braces, brackets and commas. Long values wrap by default. Use the JWT action beside a token, or **Request →
+Headers → Decode JWT**, to inspect headers, claims and timestamps locally.
+The science/flask menu loads more sample traffic or 1,200 records for a stress
+check. The sun/moon button changes theme; Pause and the session menu control
+recording, clearing and JSON export.
 
-Stubbing, plugin and device simulation, contracts and DevTools are later work.
+To inspect real local HTTP traffic, run this from another terminal at the repo
+root:
+
+```sh
+dart run tools/demo_server.dart
+```
+
+Then choose **Showcase traffic → Run real local HTTP requests**. The local API
+listens on port 6061 and demonstrates JSON, HTTP 422/503, redirects, large/binary
+bodies, a slow call and cancellation. **Run 20 parallel local requests** exercises
+correlation. No external API account or credentials are needed. Synthetic records
+are labeled `showcase-fixture`; real Dio captures are labeled `dio` in details.
+
+The web runner is checked in. Native runners and physical-device checks are not
+included. For another backend address, run with
+`--dart-define=DEV_RIG_DEMO_URL=http://your-test-host:6061`.
+
+## Without Flutter
+
+Command-line scripts can import `package:flutter_dev_rig/headless.dart`. It has the
+session, redaction, export, Dio capture and traffic analysis, without Flutter imports.
+
+## More
+
+- [Privacy and redaction](docs/privacy.md)
+- [Recording format](docs/wire-format-v1.md)
+- [Architecture](docs/architecture.md)
+- [Contributing](CONTRIBUTING.md)
+- [Progress and what's next](docs/PROGRESS.md)
+- [Report an issue](https://github.com/ccosnean/flutter_dev_rig/issues)
+
+This is a preview release, so the API may change.
 
 ## License
 

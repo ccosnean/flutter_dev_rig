@@ -1,13 +1,5 @@
 import 'dart:io';
 
-/// Every published package. They always share one version.
-const packages = [
-  'dev_rig_core',
-  'flutter_dev_rig',
-  'dio_dev_rig',
-  'network_dev_rig',
-];
-
 final _version = RegExp(r'^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$');
 
 /// `dart run tools/release.dart 0.2.0` prepares the release commit and tag.
@@ -43,25 +35,16 @@ void _prepare(String version) {
   changelog.writeAsStringSync(
     text.replaceFirst('## Unreleased', '## $version'),
   );
-  for (final package in packages) {
-    final file = File('packages/$package/CHANGELOG.md');
-    file.writeAsStringSync(
-      file.readAsStringSync().replaceFirst(
-        '# Changelog\n',
-        '# Changelog\n\n## $version\n\n$notes\n',
-      ),
-    );
-  }
-  for (final path in [
-    for (final package in packages) 'packages/$package/pubspec.yaml',
-    'example/showcase/pubspec.yaml',
-    'README.md',
-  ]) {
-    final file = File(path);
-    file.writeAsStringSync(_bump(file.readAsStringSync(), version));
-  }
+  final pubspec = File('pubspec.yaml');
+  pubspec.writeAsStringSync(
+    pubspec.readAsStringSync().replaceFirst(
+      RegExp(r'^version: .+$', multiLine: true),
+      'version: $version',
+    ),
+  );
 
-  _run('flutter', ['pub', 'get']);
+  // The example's lockfile records this package's version.
+  _run('flutter', ['pub', 'get'], directory: 'example');
   _verify('v$version', printNotes: false);
   _run('git', ['commit', '-am', 'Release $version']);
   _run('git', ['tag', '-a', 'v$version', '-m', 'Dev Rig $version']);
@@ -71,38 +54,21 @@ void _prepare(String version) {
   );
 }
 
-String _bump(String text, String version) => text
-    .replaceFirst(
-      RegExp(r'^version: .+$', multiLine: true),
-      'version: $version',
-    )
-    .replaceAllMapped(
-      RegExp('^(  (?:${packages.join('|')}): )\\^.+\$', multiLine: true),
-      (match) => '${match[1]}^$version',
-    );
-
 void _verify(String tag, {bool printNotes = true}) {
   final version = tag.startsWith('v') ? tag.substring(1) : '';
   if (!_version.hasMatch(version)) _fail('$tag is not a version tag.');
-  for (final package in packages) {
-    final pubspec = File('packages/$package/pubspec.yaml').readAsStringSync();
-    if (_bump(pubspec, version) != pubspec) {
-      _fail('packages/$package/pubspec.yaml does not match $version.');
-    }
-    final changelog = File('packages/$package/CHANGELOG.md').readAsStringSync();
-    if (_section(changelog, version) == null) {
-      _fail('packages/$package/CHANGELOG.md has no $version entry.');
-    }
+  final pubspec = File('pubspec.yaml').readAsStringSync();
+  if (!pubspec.split('\n').contains('version: $version')) {
+    _fail('pubspec.yaml does not match $version.');
   }
   final notes = _section(File('CHANGELOG.md').readAsStringSync(), version);
   if (notes == null || notes.isEmpty) _fail('CHANGELOG.md has no $version.');
   if (!printNotes) return;
-  stdout.writeln('$notes\n\n### Packages\n');
-  for (final package in packages) {
-    stdout.writeln(
-      '- [$package $version](https://pub.dev/packages/$package/versions/$version)',
-    );
-  }
+  stdout.writeln(
+    '$notes\n\n'
+    '[flutter_dev_rig $version on pub.dev]'
+    '(https://pub.dev/packages/flutter_dev_rig/versions/$version)',
+  );
 }
 
 /// The body under `## <title>`, up to the next `## ` heading.
@@ -120,8 +86,8 @@ String? _section(String changelog, String title) {
   return found ? body.join('\n').trim() : null;
 }
 
-String _run(String command, List<String> args) {
-  final result = Process.runSync(command, args);
+String _run(String command, List<String> args, {String? directory}) {
+  final result = Process.runSync(command, args, workingDirectory: directory);
   if (result.exitCode != 0) {
     _fail('$command ${args.join(' ')} failed:\n${result.stderr}');
   }

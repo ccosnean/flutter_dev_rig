@@ -1,12 +1,23 @@
-name: dev_rig_workspace
-publish_to: none
+name: flutter_dev_rig
+description: In-app developer tools for Flutter that stay out of production builds. Inspect Dio network traffic, explore JSON, decode JWTs and copy requests as cURL.
+version: 0.1.0-dev.0
+homepage: https://anotherit.company
+repository: https://github.com/ccosnean/flutter_dev_rig
+issue_tracker: https://github.com/ccosnean/flutter_dev_rig/issues
+topics:
+  - debugging
+  - devtools
+  - network
+  - http
+  - dio
 environment:
   sdk: ^3.13.0
-workspace:
-  - packages/dev_rig_core
-  - packages/dio_dev_rig
-  - packages/flutter_dev_rig
-  - packages/network_dev_rig
-  - example/showcase
+  flutter: '>=3.47.0'
+dependencies:
+  dio: ^5.10.0
+  flutter:
+    sdk: flutter
 dev_dependencies:
-  lints: ^6.1.0
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter

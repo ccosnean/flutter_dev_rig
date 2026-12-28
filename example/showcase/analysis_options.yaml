@@ -1,5 +1,0 @@
-analyzer:
-  exclude:
-    - build/**
-    - web/**
-include: ../../packages/network_dev_rig/analysis_options.yaml

@@ -2,8 +2,13 @@
 
 ## Unreleased
 
-- Rewrote the package READMEs with a clearer description, a complete setup example and
-  links between the packages.
+- Dev Rig is now one package. `flutter_dev_rig` includes everything from
+  `network_dev_rig`, `dio_dev_rig` and `dev_rig_core`, which are discontinued.
+  To upgrade, remove those three and import only
+  `package:flutter_dev_rig/flutter_dev_rig.dart`. Class names are unchanged.
+- `package:flutter_dev_rig/headless.dart` has the parts that don't need Flutter. It
+  replaces `package:network_dev_rig/analysis.dart` and `dev_rig_core`.
+- Rewrote the README with a complete setup example.
 
 ## 0.1.0-dev.0 — inspector preview
 
