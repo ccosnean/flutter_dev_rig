@@ -1,0 +1,5 @@
+analyzer:
+  exclude:
+    - build/**
+    - web/**
+include: ../../packages/app_network_flutter/analysis_options.yaml

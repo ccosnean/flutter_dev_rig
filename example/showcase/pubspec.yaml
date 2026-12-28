@@ -1,0 +1,22 @@
+name: app_network_showcase
+description: Interactive inspector with fixtures and a local HTTP demo.
+version: 0.1.0-dev.0
+publish_to: none
+resolution: workspace
+environment:
+  sdk: ^3.13.0
+  flutter: '>=3.47.0'
+dependencies:
+  app_network_core: ^0.1.0-dev.0
+  app_network_dio: ^0.1.0-dev.0
+  app_network_flutter: ^0.1.0-dev.0
+  cupertino_icons: ^1.0.8
+  dio: ^5.11.1
+  flutter:
+    sdk: flutter
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter
+flutter:
+  uses-material-design: true

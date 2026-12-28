@@ -1,0 +1,11 @@
+name: app_network_workspace
+publish_to: none
+environment:
+  sdk: ^3.13.0
+workspace:
+  - packages/app_network_core
+  - packages/app_network_dio
+  - packages/app_network_flutter
+  - example/showcase
+dev_dependencies:
+  lints: ^6.1.0
