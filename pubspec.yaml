@@ -1,11 +1,12 @@
-name: app_network_workspace
+name: dev_rig_workspace
 publish_to: none
 environment:
   sdk: ^3.13.0
 workspace:
-  - packages/app_network_core
-  - packages/app_network_dio
-  - packages/app_network_flutter
+  - packages/dev_rig
+  - packages/dio_dev_rig
+  - packages/flutter_dev_rig
+  - packages/network_dev_rig
   - example/showcase
 dev_dependencies:
   lints: ^6.1.0

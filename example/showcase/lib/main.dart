@@ -1,24 +1,24 @@
 import 'dart:async';
 
-import 'package:app_network_core/app_network_core.dart';
-import 'package:app_network_dio/app_network_dio.dart';
-import 'package:app_network_flutter/app_network_flutter.dart';
 import 'package:dio/dio.dart';
+import 'package:dio_dev_rig/dio_dev_rig.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_dev_rig/flutter_dev_rig.dart';
+import 'package:network_dev_rig/network_dev_rig.dart';
 
 import 'sample_traffic.dart';
 
-void main() => runApp(const AppNetworkShowcase());
+void main() => runApp(const DevRigShowcase());
 
-class AppNetworkShowcase extends StatefulWidget {
-  const AppNetworkShowcase({this.loadSamples = true, super.key});
+class DevRigShowcase extends StatefulWidget {
+  const DevRigShowcase({this.loadSamples = true, super.key});
   final bool loadSamples;
   @override
-  State<AppNetworkShowcase> createState() => _AppNetworkShowcaseState();
+  State<DevRigShowcase> createState() => _DevRigShowcaseState();
 }
 
-class _AppNetworkShowcaseState extends State<AppNetworkShowcase> {
-  final _session = AppNetworkSession(
+class _DevRigShowcaseState extends State<DevRigShowcase> {
+  final _session = NetworkSession(
     captureEnabled: true,
     redactionPolicy: const RedactionPolicy.none(),
     limits: SessionLimits(maxRecords: 1500, maxRetainedBytes: 32 * 1024 * 1024),
@@ -33,13 +33,13 @@ class _AppNetworkShowcaseState extends State<AppNetworkShowcase> {
     _dio = Dio(
       BaseOptions(
         baseUrl: const String.fromEnvironment(
-          'APPNETWORK_DEMO_URL',
+          'DEV_RIG_DEMO_URL',
           defaultValue: 'http://localhost:6061',
         ),
         connectTimeout: const Duration(seconds: 3),
         receiveTimeout: const Duration(seconds: 5),
       ),
-    )..interceptors.add(AppNetworkDioInterceptor(session: _session));
+    )..interceptors.add(DevRigDioInterceptor(session: _session));
     if (widget.loadSamples) loadSampleTraffic(_session);
   }
 
@@ -128,13 +128,13 @@ class _AppNetworkShowcaseState extends State<AppNetworkShowcase> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-    title: '$appNetworkName inspector',
+    title: '$devRigName inspector',
     debugShowCheckedModeBanner: false,
-    theme: AppNetworkTheme.light(),
-    darkTheme: AppNetworkTheme.dark(),
+    theme: DevRigTheme.light(),
+    darkTheme: DevRigTheme.dark(),
     themeMode: _dark ? ThemeMode.dark : ThemeMode.light,
     home: Builder(
-      builder: (context) => AppNetworkInspector(
+      builder: (context) => NetworkInspectorScreen(
         session: _session,
         endpointRules: [
           EndpointRule(

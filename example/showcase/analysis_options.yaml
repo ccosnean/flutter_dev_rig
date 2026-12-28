@@ -2,4 +2,4 @@ analyzer:
   exclude:
     - build/**
     - web/**
-include: ../../packages/app_network_flutter/analysis_options.yaml
+include: ../../packages/network_dev_rig/analysis_options.yaml

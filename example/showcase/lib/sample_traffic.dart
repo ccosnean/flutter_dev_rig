@@ -1,9 +1,9 @@
 import 'dart:convert';
 
-import 'package:app_network_core/app_network_core.dart';
+import 'package:dev_rig/dev_rig.dart';
 
 /// Deterministic, explicitly synthetic fixtures. They never send requests.
-void loadSampleTraffic(AppNetworkSession session, {int count = 18}) {
+void loadSampleTraffic(NetworkSession session, {int count = 18}) {
   final started = DateTime.utc(2026, 10, 24, 9, 41);
   String encode(Object value) =>
       base64Url.encode(utf8.encode(jsonEncode(value))).replaceAll('=', '');

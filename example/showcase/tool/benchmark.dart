@@ -1,11 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:app_network_core/app_network_core.dart';
-import 'package:app_network_showcase/sample_traffic.dart';
+import 'package:dev_rig/dev_rig.dart';
+import 'package:dev_rig_showcase/sample_traffic.dart';
+import 'package:network_dev_rig/analysis.dart';
 
 void main() {
-  final session = AppNetworkSession(
+  final session = NetworkSession(
     captureEnabled: true,
     limits: SessionLimits(maxRecords: 1500, maxRetainedBytes: 32 * 1024 * 1024),
   );

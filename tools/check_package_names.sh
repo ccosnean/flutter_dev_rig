@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Informational only. Availability is not a reservation or trademark clearance.
 set -euo pipefail
-for name in app_network appnetwork app_network_core app_network_dio app_network_flutter; do
+for name in dev_rig dio_dev_rig flutter_dev_rig network_dev_rig; do
   if code=$(curl --connect-timeout 10 --max-time 20 -sL -o /dev/null -w '%{http_code}' "https://pub.dev/api/packages/$name"); then
     case "$code" in
       200) result='registered' ;;

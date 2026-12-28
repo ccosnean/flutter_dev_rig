@@ -1,19 +1,21 @@
-# AppNetwork
+# Dev Rig
 
-A Flutter network inspector for Dio: capture traffic, inspect nested JSON, find
-failures and slow calls, decode JWTs, and copy captured records into a bug report.
+Developer tools for Flutter apps, starting with a network inspector for Dio:
+capture traffic, inspect nested JSON, find failures and slow calls, decode JWTs,
+and copy captured records into a bug report.
 
-**Inspector implementation complete through M5; M6 automated checks pass as
-recorded in [PROGRESS](docs/PROGRESS.md). Ready for local testing, not published.**
+**Preview.** The inspector works. The in-app menu that will open it
+isn't built yet, so for now your app opens the inspector screen itself. See
+[PROGRESS](docs/PROGRESS.md) for what's checked and what's next.
 
-![AppNetwork desktop inspector](docs/images/inspector-desktop-dark.png)
+![Dev Rig desktop inspector](docs/images/inspector-desktop-dark.png)
 
 Screenshots are rendered from the actual showcase widgets with Flutter's test
 renderer and SDK fonts. They are not browser or device screenshots.
 
 ## Try the showcase
 
-Use Flutter **3.47.5** / Dart **3.13.4** (the tested stable toolchain):
+Use Flutter **3.47.9** / Dart **3.13.7** (the tested stable toolchain):
 
 ```sh
 flutter pub get
@@ -44,50 +46,42 @@ are labeled `showcase-fixture`; real Dio captures are labeled `dio` in details.
 
 The web runner is checked in. Native runners and physical-device checks are not
 included. For another backend address, run with
-`--dart-define=APPNETWORK_DEMO_URL=http://your-test-host:6061`.
+`--dart-define=DEV_RIG_DEMO_URL=http://your-test-host:6061`.
 
 ## Use it in your Flutter app
 
-These packages are unpublished. For a consumer app next to this checkout, use:
-
 ```yaml
 dependencies:
-  dio: ^5.11.1
-  app_network_core:
-    path: ../app_network/packages/app_network_core
-  app_network_dio:
-    path: ../app_network/packages/app_network_dio
-  app_network_flutter:
-    path: ../app_network/packages/app_network_flutter
-
-dependency_overrides:
-  app_network_core:
-    path: ../app_network/packages/app_network_core
+  dio: ^5.10.0
+  dio_dev_rig: ^0.1.0-dev.0
+  flutter_dev_rig: ^0.1.0-dev.0
+  network_dev_rig: ^0.1.0-dev.0
 ```
 
-Adjust the paths for your layout. The override is needed outside this pub
-workspace while the internal core dependency is unpublished. A fresh separate
-Flutter app using this recipe was analyzed and widget-tested.
-
 ```dart
-import 'package:app_network_core/app_network_core.dart';
-import 'package:app_network_dio/app_network_dio.dart';
-import 'package:app_network_flutter/app_network_flutter.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
+import 'package:dio_dev_rig/dio_dev_rig.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_dev_rig/flutter_dev_rig.dart';
+import 'package:network_dev_rig/network_dev_rig.dart';
 
-final session = AppNetworkSession(
-  captureEnabled: kDebugMode,
+final session = NetworkSession(
+  captureEnabled: true,
   redactionPolicy: const RedactionPolicy.none(),
 );
 final dio = Dio();
-dio.interceptors.add(AppNetworkDioInterceptor(session: session));
 
-// Open from your existing application; no global navigator key is needed.
-Navigator.of(context).push(MaterialPageRoute<void>(
-  builder: (_) => AppNetworkInspector(session: session),
-));
+// Once, at startup:
+if (devRigEnabled) {
+  dio.interceptors.add(DevRigDioInterceptor(session: session));
+}
+
+// From a button or gesture; no global navigator key is needed:
+if (devRigEnabled) {
+  Navigator.of(context).push(MaterialPageRoute<void>(
+    builder: (_) => NetworkInspectorScreen(session: session),
+  ));
+}
 
 // The owner closes these when its application/session scope ends.
 // dio.close();
@@ -101,9 +95,18 @@ Dio's error handling. Later interceptors that clone request options or short-cir
 remaining callbacks can limit what it observes. Redirect hops are not separate
 attempts. Browser visibility is subject to CORS and browser header restrictions.
 
-`AppNetworkSession()` starts disabled. `kDebugMode` also excludes profile builds;
-enable profile/test capture only through an explicit authorized build decision.
+`NetworkSession()` starts with capture off, so pass `captureEnabled: true` as above.
 The showcase deliberately enables capture in its isolated demonstration app.
+
+### Keep it out of production
+
+`devRigEnabled` is a compile-time constant: on in debug and profile builds, off in
+release builds. To include Dev Rig in a release build, such as staging, pass
+`--dart-define=DEV_RIG=true` or set it in your `--dart-define-from-file` file.
+
+The compiler removes only code it can prove is unreachable, so keep every use
+inside `if (devRigEnabled) { … }` or `devRigEnabled ? … : …`. The packages don't
+check the flag for you: code outside those guards ships.
 
 ## Inspector workflows
 
@@ -132,7 +135,7 @@ Endpoint normalization is explicit; numeric years and version segments are not
 silently collapsed:
 
 ```dart
-AppNetworkInspector(
+NetworkInspectorScreen(
   session: session,
   endpointRules: [
     EndpointRule(pattern: RegExp(r'^/users/[^/]+$'), template: '/users/:id'),
@@ -141,8 +144,8 @@ AppNetworkInspector(
 ```
 
 Use Ctrl/Cmd+F to focus traffic search and Alt+Up/Down to change desktop selection.
-`AppNetworkTheme.light()` / `.dark()` are optional ready-made themes. The read-only
-`AppNetworkSessionSummary` and `AppNetworkRequestDetails` widgets, plus
+`DevRigTheme.light()` / `.dark()` are optional ready-made themes. The read-only
+`NetworkSessionSummary` and `NetworkRequestDetails` widgets, plus
 `JsonExplorer(text: capturedJson)`, are reusable independently of Dio.
 
 ## Privacy and limits
@@ -158,13 +161,13 @@ the existing credential-key/pattern redaction before storage. Already-redacted
 records cannot be restored: start a full-content session and capture traffic again.
 Standalone formatters default to redacted output; pass
 `policy: const RedactionPolicy.none()` for full-content JSON or cURL. Standalone
-`AppNetworkRequestDetails` and `JsonExplorer` accept `redactionPolicy` as well.
+`NetworkRequestDetails` and `JsonExplorer` accept `redactionPolicy` as well.
 
 For example, a redacted session with an additional private field:
 
 ```dart
-final session = AppNetworkSession(
-  captureEnabled: kDebugMode,
+final session = NetworkSession(
+  captureEnabled: true,
   redactionPolicy: RedactionPolicy(
     additionalSensitiveKeys: ['employeeId', 'x-company-secret'],
   ),
@@ -192,11 +195,16 @@ See [privacy](docs/privacy.md) for the exact boundaries.
 
 ## Packages and checks
 
-| Package | Dependencies | Responsibility |
+| Package | Depends on | Responsibility |
 | --- | --- | --- |
-| `app_network_core` | Dart SDK only at runtime | Models, sanitization, store, queries, tree index, recognizers, formatters |
-| `app_network_dio` | Core + Dio | Non-invasive traffic capture |
-| `app_network_flutter` | Core + Flutter | Inspector, details, JSON widgets and themes |
+| `flutter_dev_rig` | `dev_rig`, Flutter | The main package: build flag and theme. Re-exports `dev_rig` |
+| `network_dev_rig` | `flutter_dev_rig`, `dev_rig`, Flutter | Inspector, JSON explorer, JWT decoding, recognizers, filters and grouping |
+| `dio_dev_rig` | `dev_rig`, Dio | Non-invasive traffic capture |
+| `dev_rig` | Dart SDK only | Models, sanitization, session store, recording format, JSON/cURL export |
+
+New tools follow the same naming, such as `location_dev_rig`, and are added when
+they're built. Command-line tools can import `package:network_dev_rig/analysis.dart`,
+which doesn't need Flutter.
 
 ```sh
 bash tools/check.sh
@@ -209,7 +217,9 @@ web compilation. [PROGRESS](docs/PROGRESS.md) lists exact results and remaining
 manual checks. [Architecture](docs/architecture.md), [wire v1](docs/wire-format-v1.md),
 [UX notes](docs/ux-spec.md), and [changelog](CHANGELOG.md) describe the implementation.
 
-Names remain provisional, every package uses `publish_to: none`, and MIT remains
-an unapproved [license proposal](docs/LICENSE_PROPOSAL.md). No release was tagged
-or published. Source stacks, DevTools, stubbing, contracts and QA scenario engines
-are later milestones, outside this inspector implementation.
+Stubbing, plugin and device simulation, contracts and DevTools are later work.
+
+## License
+
+[MIT](LICENSE). Copyright (c) 2026 Cristian Cosneanu,
+[Another IT Company](https://anotherit.company).

@@ -9,11 +9,11 @@ The inspector passes this policy through body/URL recognition and JSON/cURL expo
 so displayed values are not silently redacted again when copied. No extra approval
 or confirmation is required to inspect or copy captured content.
 
-`AppNetworkSession` still defaults to redacted capture for callers that do not
+`NetworkSession` still defaults to redacted capture for callers that do not
 select a policy. To use the showcase behavior in another app:
 
 ```dart
-final session = AppNetworkSession(
+final session = NetworkSession(
   captureEnabled: true,
   redactionPolicy: const RedactionPolicy.none(),
 );
@@ -31,7 +31,7 @@ See [JWT](https://www.rfc-editor.org/rfc/rfc7519.html) and
 
 The following describes the redacted policy, which remains available as an option.
 
-The Dio adapter constructs sanitized previews and the core session sanitizes again
+The Dio adapter constructs sanitized previews and the session sanitizes again
 before retaining any request, response or failure. UI, search, recognizers and
 copy/export use those retained values. Export formatters apply sanitization again
 as defense in depth. Structural model constructors and `NetworkRecording.fromJson`
@@ -101,6 +101,7 @@ estimate, not an exact heap cap; caller-held immutable snapshots and temporary
 encoding/decoding allocations remain outside it. Clear/close remove the store's
 references; previously returned snapshots cannot be revoked.
 
-Use kDebugMode or an explicit authorized test-build flag. Profile mode is not debug
-mode. Interceptor order, CORS visibility, redirect handling and short-circuiting
+Guard capture with `devRigEnabled`. It's on in debug and profile builds, and in release
+builds only when `DEV_RIG=true` is set, so set it only for authorized test builds.
+Interceptor order, CORS visibility, redirect handling and short-circuiting
 interceptors constrain what can be observed; see the README and architecture notes.

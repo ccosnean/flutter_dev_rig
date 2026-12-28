@@ -1,4 +1,4 @@
-import 'package:app_network_showcase/main.dart';
+import 'package:dev_rig_showcase/main.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -6,7 +6,7 @@ void main() {
   testWidgets(
     'showcase loads synthetic traffic, changes theme, pauses and clears',
     (tester) async {
-      await tester.pumpWidget(const AppNetworkShowcase());
+      await tester.pumpWidget(const DevRigShowcase());
       await tester.pumpAndSettle();
       expect(find.text('18 requests'), findsOneWidget);
       await tester.tap(find.byTooltip('Use light theme'));
@@ -27,7 +27,7 @@ void main() {
   testWidgets('showcase can start empty without opening a network connection', (
     tester,
   ) async {
-    await tester.pumpWidget(const AppNetworkShowcase(loadSamples: false));
+    await tester.pumpWidget(const DevRigShowcase(loadSamples: false));
     await tester.pumpAndSettle();
     expect(find.text('Waiting for traffic'), findsOneWidget);
     await tester.tap(find.byTooltip('Showcase traffic'));

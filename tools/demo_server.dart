@@ -6,9 +6,7 @@ import 'dart:io';
 Future<void> main(List<String> arguments) async {
   final port = arguments.isEmpty ? 6061 : int.parse(arguments.first);
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, port);
-  stdout.writeln(
-    'AppNetwork demo API: http://localhost:$port (Ctrl+C to stop)',
-  );
+  stdout.writeln('Dev Rig demo API: http://localhost:$port (Ctrl+C to stop)');
   await for (final request in server) {
     unawaited(_handle(request));
   }

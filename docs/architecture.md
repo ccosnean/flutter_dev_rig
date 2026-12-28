@@ -1,26 +1,37 @@
-# Inspector architecture
+# Architecture
 
 ```mermaid
 flowchart BT
-  showcase[Flutter showcase] --> core[app_network_core]
-  showcase --> dio[app_network_dio]
-  showcase --> flutter[app_network_flutter]
-  dio --> core
+  showcase[example/showcase] --> network[network_dev_rig]
+  showcase --> main[flutter_dev_rig]
+  showcase --> dio[dio_dev_rig]
+  network --> main
+  network --> base[dev_rig]
+  main --> base
+  dio --> base
   dio --> transport[Dio]
-  flutter --> core
-  flutter --> framework[Flutter]
+  main --> framework[Flutter]
 ```
 
-Core has no runtime dependencies beyond Dart and imports neither Flutter nor Dio.
-Flutter imports core only; the showcase chooses a transport and owns its lifetime.
-`tools/check_boundaries.dart` guards dependencies, cross-package src imports and
-unconditional dart:io imports in public library implementations.
+`dev_rig` is the shared base. It has no runtime dependencies beyond Dart and imports
+neither Flutter nor Dio. `flutter_dev_rig` is the package every app adds; it holds the
+build flag and theme, and knows nothing about individual tools. Tools such as
+`network_dev_rig` build on it. Adapters such as `dio_dev_rig` depend only on the base,
+so an app pulls in Dio support only if it uses Dio. The app chooses its adapters and
+owns their lifetime.
+
+Inside `network_dev_rig`, JSON indexing, JWT decoding, recognizers and traffic queries
+are free of Flutter and exposed through `analysis.dart` for command-line use.
+
+`tools/check_boundaries.dart` guards these dependencies, cross-package src imports,
+Flutter imports in the analysis code, and unconditional dart:io imports in public
+library implementations.
 
 ```mermaid
 flowchart LR
   request[Dio request hook] --> adapter[Bounded capture adapter]
   adapter --> sanitizer[CaptureSanitizer]
-  sanitizer --> store[AppNetworkSession]
+  sanitizer --> store[NetworkSession]
   response[Dio response / error hook] --> adapter
   store --> view[NetworkSessionView snapshots + invalidations]
   view --> queries[Search / grouping / filters]

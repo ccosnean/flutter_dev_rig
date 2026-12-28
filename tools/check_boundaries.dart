@@ -4,15 +4,22 @@ import 'dart:io';
 void main() {
   final errors = <String>[];
   final forbidden = <String, Set<String>>{
-    'app_network_core': {
+    'dev_rig': {
       'flutter',
       'dio',
-      'app_network_dio',
-      'app_network_flutter',
+      'dio_dev_rig',
+      'flutter_dev_rig',
+      'network_dev_rig',
     },
-    'app_network_dio': {'flutter', 'app_network_flutter'},
-    'app_network_flutter': {'dio', 'app_network_dio'},
+    'dio_dev_rig': {'flutter', 'flutter_dev_rig', 'network_dev_rig'},
+    'flutter_dev_rig': {'dio', 'dio_dev_rig', 'network_dev_rig'},
+    'network_dev_rig': {'dio', 'dio_dev_rig'},
   };
+  // Command-line tools import analysis.dart, so it can't pull in Flutter.
+  const flutterFree = [
+    'packages/network_dev_rig/lib/analysis.dart',
+    'packages/network_dev_rig/lib/src/analysis/',
+  ];
   final imports = RegExp(r'''(?:import|export)\s+['"]([^'"]+)['"]''');
   for (final package in forbidden.keys) {
     final pubspec = File('packages/$package/pubspec.yaml').readAsStringSync();
@@ -32,6 +39,10 @@ void main() {
         final parts = uri.substring('package:'.length).split('/');
         if (forbidden[package]!.contains(parts.first)) {
           errors.add('${file.path}: forbidden import $uri');
+        }
+        if (flutterFree.any(file.path.startsWith) &&
+            const {'flutter', 'flutter_dev_rig'}.contains(parts.first)) {
+          errors.add('${file.path}: must stay free of Flutter, imports $uri');
         }
         if (parts.first != package && parts.length > 1 && parts[1] == 'src') {
           errors.add('${file.path}: cross-package implementation import $uri');

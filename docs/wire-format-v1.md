@@ -1,4 +1,4 @@
-# AppNetwork recording format v1
+# Dev Rig recording format v1
 
 The v1 wire representation is a JSON object produced by `NetworkRecording.toJson()`
 and decoded with `NetworkRecording.fromJson()`. It serializes captured
@@ -110,4 +110,4 @@ not an untrusted-file size/depth gate or a sanitization boundary. Bound incoming
 file size before JSON decoding if an import workflow is introduced later.
 
 The executable round-trip and rejection cases are in
-`packages/app_network_core/test/wire_format_test.dart`.
+`packages/dev_rig/test/wire_format_test.dart`.

@@ -1,13 +1,16 @@
 # Contributing
 
-Read APPNETWORK_CODEX_PLAN.md and docs/PROGRESS.md. Work within the operator's
-approved milestones. The inspector covers M1–M5; source stacks, DevTools, simulation
-and contracts need separate scope decisions.
+Read docs/PROGRESS.md for the current scope and docs/architecture.md for the package
+boundaries.
 
-Keep core independent of Flutter/Dio, Flutter independent of Dio, and public imports
-out of other packages' src trees. Run `bash tools/check.sh`: workspace resolution,
-format check, package-boundary guard, static analysis, core/Dio tests, Flutter/widget
-tests and web compilation. Commit the shared root lockfile, not caches/build output.
+Keep `dev_rig` independent of Flutter and Dio, keep Dio inside `dio_dev_rig`, and never
+import another package's src tree. Run `bash tools/check.sh`: workspace resolution,
+format check, package-boundary guard, static analysis, unit and widget tests, and web
+compilation. Commit the shared root lockfile, not caches or build output.
+
+To add a package, create `packages/<area>_dev_rig` with `resolution: workspace`, then
+list it in the root pubspec, `tools/check.sh`, `tools/check_boundaries.dart` and
+`tools/check_package_names.sh`.
 
 Use synthetic credentials only. Tests should prove non-interference and prevent
 secrets in retained snapshots, search, JSON, cURL and clipboard. The real HTTP smoke
@@ -20,7 +23,7 @@ Documentation screenshots can be regenerated from the actual showcase with:
 
 ```sh
 cd example/showcase
-APPNETWORK_FLUTTER_ROOT=/path/to/flutter flutter test tool/capture_screenshots_test.dart
+DEV_RIG_FLUTTER_ROOT=/path/to/flutter flutter test tool/capture_screenshots_test.dart
 ```
 
 This explicit renderer tool is outside the default suite. It uses SDK Roboto fonts
@@ -29,6 +32,5 @@ and does not pretend to be a manual browser/device check. Review the images befo
 committing them. Record any unrun native/browser checks in PROGRESS.md.
 
 SDK upgrades should update the CI pin, constraints/lockfile and test results together.
-CI configuration is checked in but hosted execution requires a Git remote. Public
-naming and license terms must be approved before publishing or accepting external
-contributions under a public license.
+CI runs `tools/check.sh` on every push and pull request. Contributions are accepted
+under the [MIT license](LICENSE).

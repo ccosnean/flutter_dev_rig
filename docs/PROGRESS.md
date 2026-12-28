@@ -1,4 +1,43 @@
-# AppNetwork progress
+# Dev Rig progress
+
+## Current update — Dev Rig packages (2026-12-28)
+
+AppNetwork is now Dev Rig, released under the MIT license. Everything below this
+section is history: it keeps the old names and licensing notes, and mentions a
+planning document that isn't in this repository.
+
+| Before | Now |
+| --- | --- |
+| `app_network_flutter` | `network_dev_rig`; its theme moved to `flutter_dev_rig` |
+| `app_network_core` | `dev_rig`; its JSON, JWT, recognizer and query code moved to `network_dev_rig` |
+| `app_network_dio` | `dio_dev_rig` |
+| — | `flutter_dev_rig`: build flag and theme, re-exports `dev_rig` |
+| `AppNetworkInspector` | `NetworkInspectorScreen` |
+| `AppNetworkDioInterceptor` | `DevRigDioInterceptor` |
+| `AppNetworkTheme` | `DevRigTheme` |
+| `AppNetworkSession` | `NetworkSession` |
+| `AppNetworkRequestDetails` | `NetworkRequestDetails` |
+| `AppNetworkSessionSummary` | `NetworkSessionSummary` |
+
+Checked on Flutter 3.47.9 / Dart 3.13.7, macOS arm64:
+
+- Analysis is clean and all 94 tests pass: 36 `dev_rig`, 22 `dio_dev_rig`,
+  1 `flutter_dev_rig`, 33 `network_dev_rig`, 2 showcase. One more `flutter_dev_rig`
+  test runs only when `DEV_RIG` is set, and passes with it off.
+- The real HTTP smoke test passes with redacted and full content, 28 requests each.
+- A separate app using the README recipe with Dio pinned to 5.10.0 resolves, passes
+  its widget test and builds for web.
+- Its default release web build contains none of the packages' text; the same build
+  with `DEV_RIG=true` does. This hasn't been checked on Android or iOS yet.
+- Screenshots were regenerated.
+
+Next, for the first version:
+
+1. The in-app menu, the gesture that opens it, and a way for apps to add their own tools.
+2. The network inspector registered as a tool in that menu.
+3. Android and iOS runners for the showcase, and the same release check on them.
+4. Hands-on testing on an iPhone and an Android phone.
+
 
 ## Current update — full-content inspection and pretty JSON
 

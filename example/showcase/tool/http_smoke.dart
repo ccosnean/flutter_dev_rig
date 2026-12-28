@@ -2,17 +2,17 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:app_network_core/app_network_core.dart';
-import 'package:app_network_dio/app_network_dio.dart';
+import 'package:dev_rig/dev_rig.dart';
 import 'package:dio/dio.dart';
+import 'package:dio_dev_rig/dio_dev_rig.dart';
 
 Future<void> main(List<String> arguments) async {
   final full = arguments.contains('--full');
-  final session = AppNetworkSession(
+  final session = NetworkSession(
     captureEnabled: true,
     redactionPolicy: full ? const RedactionPolicy.none() : null,
   );
-  final capture = AppNetworkDioInterceptor(session: session);
+  final capture = DevRigDioInterceptor(session: session);
   final dio = Dio(BaseOptions(baseUrl: 'http://localhost:6061'))
     ..interceptors.add(capture);
   void require(bool condition, String message) {
