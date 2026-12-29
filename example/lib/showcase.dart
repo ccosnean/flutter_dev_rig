@@ -4,7 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dev_rig/flutter_dev_rig.dart';
 
-import 'sample_traffic.dart';
+import 'demo_session.dart';
 
 void main() => runApp(const DevRigShowcase());
 
@@ -16,8 +16,10 @@ class DevRigShowcase extends StatefulWidget {
 }
 
 class _DevRigShowcaseState extends State<DevRigShowcase> {
-  final _session = NetworkSession(
+  final _clock = DemoClock();
+  late final _session = NetworkSession(
     captureEnabled: true,
+    clock: _clock.now,
     redactionPolicy: const RedactionPolicy.none(),
     limits: SessionLimits(maxRecords: 1500, maxRetainedBytes: 32 * 1024 * 1024),
   );
@@ -38,7 +40,7 @@ class _DevRigShowcaseState extends State<DevRigShowcase> {
         receiveTimeout: const Duration(seconds: 5),
       ),
     )..interceptors.add(DevRigDioInterceptor(session: _session));
-    if (widget.loadSamples) loadSampleTraffic(_session);
+    if (widget.loadSamples) loadDemoSession(_session, clock: _clock);
   }
 
   @override
@@ -134,12 +136,7 @@ class _DevRigShowcaseState extends State<DevRigShowcase> {
     home: Builder(
       builder: (context) => NetworkInspectorScreen(
         session: _session,
-        endpointRules: [
-          EndpointRule(
-            pattern: RegExp(r'^/catalog/products/[^/]+$'),
-            template: '/catalog/products/:id',
-          ),
-        ],
+        endpointRules: demoEndpointRules,
         actions: [
           IconButton(
             tooltip: _dark ? 'Use light theme' : 'Use dark theme',
@@ -159,21 +156,21 @@ class _DevRigShowcaseState extends State<DevRigShowcase> {
                   )
                 : const Icon(Icons.science_outlined),
             onSelected: (value) {
-              if (value == 'sample') {
+              if (value == 'demo') {
                 _session.resumeCapture();
-                loadSampleTraffic(_session);
+                unawaited(playDemoSession(_session));
               }
               if (value == 'real') unawaited(_run(context));
               if (value == 'parallel') unawaited(_run(context, parallel: true));
               if (value == 'stress') {
                 _session.resumeCapture();
-                loadSampleTraffic(_session, count: 1200);
+                loadDemoSession(_session, clock: _clock, count: 1200);
               }
             },
             itemBuilder: (_) => const [
               PopupMenuItem(
-                value: 'sample',
-                child: Text('Load sample traffic (synthetic)'),
+                value: 'demo',
+                child: Text('Play the demo session (synthetic)'),
               ),
               PopupMenuItem(
                 value: 'real',

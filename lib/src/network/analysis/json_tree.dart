@@ -114,7 +114,14 @@ final class JsonTreeModel {
 
   final List<JsonNode> nodes = [];
   final Set<int> expanded = {};
-  List<JsonLine> get lines {
+
+  /// The lines on screen: [expanded] containers are open, others are one line.
+  List<JsonLine> get lines => _linesOf(0, expanded.contains);
+
+  /// Every line under node [index], open or not.
+  List<JsonLine> subtreeLines(int index) => _linesOf(index, (_) => true);
+
+  List<JsonLine> _linesOf(int root, bool Function(int) isOpen) {
     final result = <JsonLine>[];
     void visit(int index) {
       final node = nodes[index];
@@ -125,7 +132,7 @@ final class JsonTreeModel {
         final object = node.value is Map;
         final open = object ? '{' : '[';
         final close = object ? '}' : ']';
-        if (expanded.contains(index)) {
+        if (isOpen(index)) {
           result.add(
             JsonLine(node: node, prefix: prefix, value: open, suffix: ''),
           );
@@ -164,7 +171,7 @@ final class JsonTreeModel {
       }
     }
 
-    visit(0);
+    visit(root);
     return result;
   }
 

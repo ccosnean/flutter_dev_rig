@@ -2,14 +2,48 @@
 
 ## Unreleased
 
-- **Breaking:** Dev Rig is now off unless you pass `--dart-define=DEV_RIG=true`, in debug
-  and profile builds too.
-- `DevRig` wraps your app and `DevRig.attachDio` records a Dio client. No
-  `if (devRigEnabled)` guards are needed: without the flag they do nothing and the
+**Breaking**
+
+- Dev Rig is off unless you pass `--dart-define=DEV_RIG=true`, in debug and profile builds
+  too. You can remove `if (devRigEnabled)` guards: without the flag nothing runs, and the
   compiler drops the rest.
-- A page with a button per tool. Add your own with `DevRigTool` and `DevRigTool.page`.
-- Global triggers open Dev Rig from anywhere: `TwoFingerLongPress` and `RapidTaps`.
-  Write your own with `GlobalTrigger` or `PointerTrigger`.
+- `TrafficQuery` takes sets: `statuses`, `methods` and `hosts` replace `status`, `method`
+  and `host`, and `StatusFilter.all` is an empty set. `TrafficView.chronology` is now
+  `timeline`, `TrafficGroup.label` is split into `method`, `origin` and `path`, and
+  `buildPathTree` no longer has a level for the method.
+- `RecognizedKind` has more values.
+
+**Dev Rig in your app**
+
+- `DevRig` wraps your app and `DevRig.attachDio` records a Dio client.
+- Global triggers open it from anywhere: hold two fingers (`TwoFingerLongPress`) or tap
+  five times fast (`RapidTaps`). Write your own with `GlobalTrigger` or `PointerTrigger`.
+- It opens on a page with a button per tool. Add yours with `DevRigTool` and
+  `DevRigTool.page`.
+
+**Build info**
+
+- The new `BuildInfoTool` shows the installed version, build, device, screen and bundle,
+  plus rows of your own. It's on by default and adds the `package_info_plus` plugin.
+
+**Network**
+
+- The list and the details each scroll as one page. Search, filters and views moved into a
+  floating bar, the summary collapses, and you can swipe between tabs. The list keeps its
+  place while requests arrive.
+- Filter by several statuses, methods and hosts at once.
+- Tap headers or JSON lines to select them, or hold and drag over a range. Tapping an
+  object selects all of it. The floating bar copies or decodes the selection.
+- Headers and query parameters are decoded like bodies: `Basic` credentials, cookies,
+  challenges, AWS signatures, traces, links, digests, HTTP dates, cache lifetimes and
+  more. So are URLs, query strings, escaped text, JSON in strings and unpadded Base64.
+- Decoded values open in a sheet with the same rows and actions as a body, so values
+  inside them can be decoded too.
+- `recognizeHeader` is new, and `RecognizedValue` has `reading`, `action` and `decode`.
+
+**Example**
+
+- Play demo runs a simulated shopping session with every kind of value Dev Rig can decode.
 
 ## 0.1.0-dev.1
 

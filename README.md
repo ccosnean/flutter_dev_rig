@@ -1,14 +1,15 @@
 # flutter_dev_rig
 
 Developer tools that live inside your Flutter app and stay out of your production
-builds.
+builds. Hold two fingers on the screen, anywhere in the app, and pick a tool.
 
-Open it from anywhere with a gesture and pick a tool. The first built-in tool is a
-network inspector: see every request your app makes, explore the JSON, find failed and
-slow calls, decode JWTs, and copy a request as cURL. You can add your own tools next to
-it.
+<img src="https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/screenshots/overview.webp" alt="Three phones: the list of network requests, a decoded JWT, and the build info page">
 
-![Dev Rig network inspector showing sample requests](https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/docs/images/inspector-desktop-dark.png)
+- **[Network](#network):** every request your app makes, with JSON you can explore, and
+  tokens, cookies and other headers decoded. Copy anything, or a whole request as cURL.
+- **[Build info](#build-info):** exactly which build is installed and what it runs on,
+  ready to paste into a bug report.
+- **[Your own tools](#your-own-tools):** a button and a callback, or a page.
 
 ## Install
 
@@ -57,31 +58,128 @@ Then **hold two fingers on the screen**, or **tap five times fast in one spot**.
 
 It works with any router, because Dev Rig has its own navigator above your app.
 
-## Production builds
+## Network
 
-Without `DEV_RIG=true`, `DevRig` returns your app unchanged, `attachDio` does nothing,
-and the compiler drops the rest: the inspector, the triggers and your own tools. You
-don't need an `if` around anything.
+Requests appear as they happen. The page works the same on phones and in wide windows,
+where the list and the details sit side by side.
 
-Two things keep that true:
+<img src="https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/screenshots/network.png" alt="A timeline of requests with method, path, status, duration and time" width="260"> <img src="https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/screenshots/filters.png" alt="Filters for status, method, host and duration" width="260"> <img src="https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/screenshots/dates.png" alt="A response body with a selected Unix timestamp, shown as a date in local time" width="260">
 
-- Create tools and triggers inside the `tools:` and `triggers:` functions, as below.
-- Use `DevRig.session` and the inspector widgets only inside tools.
+![The list of requests next to a response body in a wide window](https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/docs/images/inspector-desktop-dark.png)
 
-In Android and iOS release builds of a small test app, adding Dev Rig without the flag
-didn't change the size of the compiled Dart code. Your own tools are dropped too, but
-Flutter widgets that only they use, such as snack bars, can stay in native builds. If
-that matters, put the tool's body inside `if (devRigEnabled) { … }`.
+- **Find a request:** search URLs, methods and status codes, and bodies too if you want.
+  Filter by status, method, host and duration.
+- **Change the view:** a timeline, endpoints with call count, average time and failures,
+  or a tree of hosts and paths.
+- **Read it:** swipe between overview, request, response and timing. JSON opens fully
+  expanded, with folding, wrapping and a search that also looks inside folded parts.
+- **Copy it:** tap rows to select them, or hold and drag over a range. Tapping an object
+  selects all of it. Copy the value, the line, its key, JSONPath or JSON Pointer.
+- **Share it:** copy a request as cURL or JSON, or the whole session. Nothing is written
+  to disk or uploaded.
 
-To include Dev Rig in a release build, such as staging, pass the same flag to
-`flutter build`.
+With a keyboard: Ctrl/Cmd+F searches, arrow keys move and fold, Shift+arrows and
+Shift+click extend the selection, Ctrl/Cmd+C copies and Esc clears. In the list,
+Alt+Up/Down goes to the next request.
 
-## Tools
+### What it decodes
+
+Select an underlined value. Short readings, such as a local date, show in the bar.
+**Decode** opens the rest as JSON, where values can be decoded again: a cookie that holds
+JSON, or a link inside a token.
+
+| Value | Where | You see |
+| --- | --- | --- |
+| JWT | Anywhere, after `Bearer` or another scheme too | Header, claims, and whether it expired |
+| `Basic` credentials | Anywhere | User name and password |
+| AWS, Digest and OAuth 1 signatures | `Authorization` | Each part, such as key, region and signed headers |
+| Challenges | `WWW-Authenticate` | Scheme, realm, error |
+| Cookies | `Cookie`, `Set-Cookie` | Names, unescaped values, attributes |
+| Traces | `traceparent`, `X-Amzn-Trace-Id`, `baggage` | IDs, sampling, start time |
+| Other headers | `Link`, `Content-Disposition`, `Server-Timing`, `Content-Security-Policy` | Their parts |
+| Digests | `Content-MD5`, `Digest`, `X-Goog-Hash` | Hex, as command-line tools print them |
+| Dates | ISO, HTTP and AWS dates; Unix times in fields named like a date | UTC and local time |
+| Lifetimes and sizes | `Cache-Control`, `Retry-After`, `expires_in`, `Content-Length` | `max-age is 5 min`, `47.1 KiB` |
+| Base64, data URLs | Anywhere | Text or JSON; type, size and first bytes of binary data |
+| URLs, query strings, escaped text, JSON in a string | Anywhere | Their unescaped parts |
+
+All of it happens on the device. Signatures aren't verified, and encrypted tokens (JWE)
+only show their header. With the default privacy policy, credentials are redacted when
+they are captured, so there is nothing left to decode.
+
+<img src="https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/screenshots/headers.png" alt="Request headers with underlined values and a Decode JWT action" width="260"> <img src="https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/screenshots/jwt.png" alt="The decoded header and claims of a JWT, with its expiry" width="260"> <img src="https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/screenshots/cookies.png" alt="A cookie header decoded into names and values" width="260">
+
+### Show full content
+
+Credentials such as `Authorization` headers and tokens are redacted before they're
+stored. To see the real values, replace the session before attaching Dio:
+
+```dart
+DevRig.useSession(
+  () => NetworkSession(
+    captureEnabled: true,
+    redactionPolicy: const RedactionPolicy.none(),
+  ),
+);
+DevRig.attachDio(dio);
+```
+
+### Group endpoints
+
+IDs in paths are only grouped by rules you write, so years and version numbers are never
+mistaken for IDs:
+
+```dart
+NetworkTool(
+  endpointRules: [
+    EndpointRule(pattern: RegExp(r'^/users/[^/]+$'), template: '/users/:id'),
+  ],
+)
+```
+
+### What Dio capture sees
+
+Call `attachDio` after adding interceptors that change requests, so Dev Rig sees the
+result. The interceptor uses private weak request identity; it does not write
+into `RequestOptions.extra`, replace responses, consume streams, retry, or alter
+Dio's error handling. Later interceptors that clone request options or short-circuit
+remaining callbacks can limit what it observes. Redirect hops are not separate
+attempts. Browser visibility is subject to CORS and browser header restrictions.
+
+Dio reports the total duration only, so there are no DNS or TLS timings.
+
+## Build info
+
+<img src="https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/screenshots/build-info.png" alt="Build info with the app version, installer, dates, build mode and Flutter versions" width="260"> <img src="https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/screenshots/build-info-device.png" alt="Build info with device, screen, accessibility and bundle details" width="260">
+
+- **App:** version, build number, identifier, installer, install and update times, and
+  signing certificate.
+- **Build:** mode, compiler, renderer, and Flutter, engine and Dart versions.
+- **Device and screen:** system, memory, languages, time zone, size, refresh rate, text
+  size and accessibility settings.
+- **Bundle:** included libraries and assets.
+
+Rows that a platform doesn't report are left out. Tap rows to copy them, or use
+**Copy all**.
+
+Add rows of your own with `details`, which may be async:
+
+```dart
+BuildInfoTool(
+  details: () => {
+    'Git commit': const String.fromEnvironment('GIT_COMMIT'),
+    'API': 'Staging',
+  },
+)
+```
+
+Set the commit with `--dart-define=GIT_COMMIT=$(git rev-parse --short HEAD)`.
+
+## Your own tools
 
 <img src="https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/docs/images/tools-page.png" alt="Dev Rig tools page with built-in and custom buttons" width="260">
 
-Dev Rig opens on a page with one button per tool. Built-in and custom tools look the
-same:
+Built-in and custom tools look the same:
 
 ```dart
 DevRig(
@@ -108,8 +206,10 @@ DevRig(
 - `DevRigTool` runs a callback. `DevRigTool.page` opens a page inside Dev Rig.
 - The `context` belongs to Dev Rig, not your app. Use it for snack bars, dialogs and
   pages inside Dev Rig.
-- Without `tools:` you get the network inspector. With it, list `NetworkTool()` yourself
-  if you want to keep it.
+- `tools:` replaces the built-in tools, so list `NetworkTool()` and `BuildInfoTool()`
+  if you want to keep them.
+- `NetworkRequestDetails`, `JsonExplorer(text: json)` and `NetworkSessionSummary` are
+  widgets you can use in your own pages. `DevRigTheme.light()` and `.dark()` match them.
 
 ## Global triggers
 
@@ -169,77 +269,36 @@ Add it with `triggers: () => [...DevRig.defaultTriggers(), KeyboardTrigger()]`.
 
 - For another touch gesture, extend `PointerTrigger` and call `open()` from
   `onPointerEvent`.
-- Shake isn't included. It needs a native sensor plugin, and native code can't be
-  dropped from production builds. If your app already has one, call `open` from your own
-  trigger.
+- Shake isn't included, because it would add a sensor plugin to every app. If yours
+  already has one, call `open` from your own trigger.
 - `DevRig.open()` opens it from a button or menu of your own.
 
-## Show full content
+## Production builds
 
-Credentials such as `Authorization` headers and tokens are redacted before they're
-stored. To see the real values, replace the session before attaching Dio:
+Without `DEV_RIG=true`, `DevRig` returns your app unchanged, `attachDio` does nothing,
+and the compiler drops the rest: the built-in tools, the triggers and your own tools. You
+don't need an `if` around anything.
 
-```dart
-DevRig.useSession(
-  () => NetworkSession(
-    captureEnabled: true,
-    redactionPolicy: const RedactionPolicy.none(),
-  ),
-);
-DevRig.attachDio(dio);
-```
+Two things keep that true:
 
-## What Dio capture sees
+- Create tools and triggers inside the `tools:` and `triggers:` functions, as above.
+- Use `DevRig.session` and the inspector widgets only inside tools.
 
-Call `attachDio` after adding interceptors that change requests, so Dev Rig sees the
-result. The interceptor uses private weak request identity; it does not write
-into `RequestOptions.extra`, replace responses, consume streams, retry, or alter
-Dio's error handling. Later interceptors that clone request options or short-circuit
-remaining callbacks can limit what it observes. Redirect hops are not separate
-attempts. Browser visibility is subject to CORS and browser header restrictions.
+In Android and iOS release builds of a small test app, adding Dev Rig without the flag
+didn't change the size of the compiled Dart code. What stays is the native part of
+`package_info_plus`, which build info uses: it added under 1 KB to the APK and about
+16 KB to the iOS app.
 
-## Inspector workflows
+Your own tools are dropped too, but Flutter widgets that only they use, such as snack
+bars, can stay in native builds. If that matters, put the tool's body inside
+`if (devRigEnabled) { … }`.
 
-- **Timeline:** newest first; pending, HTTP failures, transport errors and
-  cancellation remain distinct. Desktop uses a resizable split; phones use normal
-  route navigation. Selection survives updates and temporary filtering.
-- **Details:** captured URL, method, status, headers, query, request/response body,
-  failure category, known body size and measured overall duration. No guessed
-  DNS/TLS timings or source-code attribution.
-- **JSON:** fully expanded pretty JSON by default, optional collapse, search inside collapsed branches,
-  reveal matches, path bar, wrapping, copy value/subtree/key/JSONPath/JSON Pointer.
-  Arrow keys navigate a focused tree; Ctrl/Cmd+C copies its selected value.
-- **Recognizers:** inspect date/epoch, URL, UUID and bounded Base64 JSON previews.
-  JWT actions decode the header and claims locally, including `iat`, `nbf`, and
-  `exp` timestamps. This does not verify signatures. Encrypted JWE values expose
-  their header only; decryption requires a key and is not implemented. Recognition
-  runs on visible rows.
-- **Discovery:** combine status, method, host, adjustable slow-call and text filters. Body
-  search is opt-in and uses captured previews. Endpoint groups preserve methods
-  and origins; paths form an origin → segments → method → calls hierarchy.
-- **Sharing:** copy cURL, record JSON or the session using its capture policy.
-  Export previews are shortened for rendering; Copy JSON includes all retained
-  records. Clipboard errors are reported. No automatic disk writes or uploads.
-
-Endpoint normalization is explicit; numeric years and version segments are not
-silently collapsed:
-
-```dart
-NetworkTool(
-  endpointRules: [
-    EndpointRule(pattern: RegExp(r'^/users/[^/]+$'), template: '/users/:id'),
-  ],
-)
-```
-
-Use Ctrl/Cmd+F to focus traffic search and Alt+Up/Down to change desktop selection.
-`DevRigTheme.light()` / `.dark()` are optional ready-made themes. The read-only
-`NetworkSessionSummary` and `NetworkRequestDetails` widgets, plus
-`JsonExplorer(text: capturedJson)`, are reusable independently of Dio.
+To include Dev Rig in a release build, such as staging, pass the same flag to
+`flutter build`.
 
 ## Privacy and limits
 
-With `RedactionPolicy.none()`, which the showcase uses, headers, query values,
+With `RedactionPolicy.none()`, which the example uses, headers, query values,
 body fields and token contents remain visible. Copy/export from the inspector uses
 the same policy. Base64 previews also preserve decoded content in this mode.
 Size, depth, node and retention limits still apply; streams are not consumed and
@@ -282,44 +341,40 @@ review exports before sharing. Explicit `allowUnstructuredText: true` enables
 bounded pattern-scrubbed text, with weaker guarantees for arbitrary prose.
 See [privacy](docs/privacy.md) for the exact boundaries.
 
-## Try the example and showcase
+## Try the example
 
-The [example](example/lib/main.dart) is a small app with Dev Rig and custom tools. Run
-it with `cd example && flutter run -d chrome --dart-define=DEV_RIG=true`.
-
-The showcase opens the inspector directly, with sample traffic.
-
-Use Flutter **3.47.9** / Dart **3.13.7** (the tested stable toolchain):
+The [example](example/lib/main.dart) is a small app wrapped with Dev Rig:
 
 ```sh
 cd example
-flutter run -d chrome -t lib/showcase.dart
+flutter run -d chrome --dart-define=DEV_RIG=true
 ```
 
-It opens with 18 explicitly synthetic records and redaction disabled. Select a
-request to inspect it. JSON opens fully expanded, formatted with quoted keys,
-braces, brackets and commas. Long values wrap by default. Use the JWT action beside a token, or **Request →
-Headers → Decode JWT**, to inspect headers, claims and timestamps locally.
-The science/flask menu loads more sample traffic or 1,200 records for a stress
-check. The sun/moon button changes theme; Pause and the session menu control
-recording, clearing and JSON export.
+For a phone, run `flutter create --platforms=android,ios .` in `example` first; only the
+web runner is in the repository.
 
-To inspect real local HTTP traffic, run this from another terminal at the repo
-root:
+Tap **Play demo** in the app, then open Dev Rig. A made-up shopping session arrives call
+by call: sign-in, search, a checkout with an expired token, a refresh, and a bad
+connection. Nothing is sent. Good ones to open:
 
-```sh
-dart run tools/demo_server.dart
-```
+| Call | Shows |
+| --- | --- |
+| `GET /v1/products/sku_1042` | One of each in the body: dates, Unix times, Base64, a JWT, JSON in a string |
+| `POST /oauth/token` | `Basic` credentials, form fields, tokens, two cookies |
+| `GET /v1/config` | Lifetimes, an HTTP date, a security policy |
+| `GET /v1/products` | Page links, server timing, a rate limit |
+| `GET /products/sku_1042.webp` | A signed AWS URL and a digest |
+| `POST /v1/checkout` | The 401 with an expired token and its challenge, a 422, an encrypted JWE |
+| `POST /v1/batch` | A JWT in a custom header |
+| `PUT /v1/me/avatar` | An upload, without keeping the file |
 
-Then choose **Showcase traffic → Run real local HTTP requests**. The local API
-listens on port 6061 and demonstrates JSON, HTTP 422/503, redirects, large/binary
-bodies, a slow call and cancellation. **Run 20 parallel local requests** exercises
-correlation. No external API account or credentials are needed. Synthetic records
-are labeled `showcase-fixture`; real Dio captures are labeled `dio` in details.
+`flutter run -d chrome -t lib/showcase.dart` opens the inspector directly, with the same
+session loaded, a theme switch, and a menu that adds 1,200 records or sends real requests
+to a local server. Start that with `dart run tools/demo_server.dart` in the repository
+root. It answers with JSON, errors, redirects, large and binary bodies, and a slow call.
+For a server elsewhere, add `--dart-define=DEV_RIG_DEMO_URL=http://your-test-host:6061`.
 
-The web runner is checked in. Native runners and physical-device checks are not
-included. For another backend address, run with
-`--dart-define=DEV_RIG_DEMO_URL=http://your-test-host:6061`.
+Tested with Flutter **3.47.9** and Dart **3.13.7**.
 
 ## Without Flutter
 

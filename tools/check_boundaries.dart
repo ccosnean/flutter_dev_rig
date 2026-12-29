@@ -14,8 +14,21 @@ void main() {
       'lib/src/network/',
     ],
     'lib/src/dio/': ['package:flutter/', 'lib/src/app/', 'lib/src/network/'],
-    'lib/src/app/': ['package:dio/', 'lib/src/dio/', 'lib/src/network/'],
-    'lib/src/network/': ['package:dio/', 'lib/src/dio/'],
+    'lib/src/app/': [
+      'package:dio/',
+      'lib/src/build_info/',
+      'lib/src/dio/',
+      'lib/src/network/',
+    ],
+    // Build info borrows the inspector's widgets, but not its traffic.
+    'lib/src/build_info/': [
+      'package:dio/',
+      'lib/src/app/',
+      'lib/src/dio/',
+      'lib/src/network/screens/',
+      'lib/src/network/traffic/',
+    ],
+    'lib/src/network/': ['package:dio/', 'lib/src/build_info/', 'lib/src/dio/'],
     'lib/src/network/analysis/': [
       'package:flutter/',
       'lib/src/app/',
@@ -37,7 +50,10 @@ void main() {
     if (!file.path.endsWith('.dart')) continue;
     for (final match in directive.allMatches(file.readAsStringSync())) {
       final uri = match.group(1)!;
-      if (uri == 'dart:io') errors.add('${file.path}: unconditional dart:io');
+      // Files named _io are only imported where dart:io exists.
+      if (uri == 'dart:io' && !file.path.endsWith('_io.dart')) {
+        errors.add('${file.path}: unconditional dart:io');
+      }
       final target = uri.startsWith(self)
           ? 'lib/${uri.substring(self.length)}'
           : uri.contains(':')

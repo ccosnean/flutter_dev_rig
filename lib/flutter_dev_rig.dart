@@ -8,6 +8,7 @@ export 'src/app/dev_rig_build.dart';
 export 'src/app/dev_rig_theme.dart';
 export 'src/app/dev_rig_tool.dart';
 export 'src/app/global_trigger.dart';
+export 'src/build_info_tool.dart';
 export 'src/dev_rig.dart';
 export 'src/network/explorer/json_explorer.dart';
 export 'src/network/network_session_summary.dart';

@@ -1,5 +1,5 @@
 name: flutter_dev_rig
-description: In-app developer tools for Flutter that stay out of production builds. Inspect Dio network traffic, explore JSON, decode JWTs and copy requests as cURL.
+description: In-app developer tools for Flutter that stay out of production builds. Inspect Dio requests, decode tokens and headers, and see exactly which build is installed.
 version: 0.1.0-dev.1
 homepage: https://anotherit.company
 repository: https://github.com/ccosnean/flutter_dev_rig
@@ -10,6 +10,25 @@ topics:
   - network
   - http
   - dio
+screenshots:
+  - description: Network activity, JWT decoding and Build info on a phone.
+    path: screenshots/overview.webp
+  - description: Requests as they happen, with status, duration and time.
+    path: screenshots/network.png
+  - description: Filter by status, method, host and duration.
+    path: screenshots/filters.png
+  - description: Unix timestamps and other dates are read in local time.
+    path: screenshots/dates.png
+  - description: Underlined header values can be decoded.
+    path: screenshots/headers.png
+  - description: JWTs are decoded on the device, with their expiry.
+    path: screenshots/jwt.png
+  - description: Cookies are split into names and unescaped values.
+    path: screenshots/cookies.png
+  - description: Build info shows exactly what is installed.
+    path: screenshots/build-info.png
+  - description: Build info also covers the device, screen and bundle.
+    path: screenshots/build-info-device.png
 environment:
   sdk: ^3.13.0
   flutter: '>=3.47.0'
@@ -17,6 +36,7 @@ dependencies:
   dio: ^5.10.0
   flutter:
     sdk: flutter
+  package_info_plus: '>=8.3.0 <11.0.0'
 dev_dependencies:
   flutter_lints: ^6.0.0
   flutter_test:

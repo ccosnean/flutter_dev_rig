@@ -8,13 +8,13 @@ void main() {
     (tester) async {
       await tester.pumpWidget(const DevRigShowcase());
       await tester.pumpAndSettle();
-      expect(find.text('18 requests'), findsOneWidget);
+      expect(find.text('27 requests'), findsOneWidget);
       await tester.tap(find.byTooltip('Use light theme'));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Use dark theme'), findsOneWidget);
       await tester.tap(find.byTooltip('Pause capture'));
       await tester.pumpAndSettle();
-      expect(find.text('PAUSED'), findsOneWidget);
+      expect(find.text('Paused'), findsOneWidget);
       await tester.tap(find.byTooltip('Session actions'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Clear session'));
@@ -32,8 +32,9 @@ void main() {
     expect(find.text('Waiting for traffic'), findsOneWidget);
     await tester.tap(find.byTooltip('Showcase traffic'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Load sample traffic (synthetic)'));
+    await tester.tap(find.text('Play the demo session (synthetic)'));
+    await tester.pump(const Duration(seconds: 30));
     await tester.pumpAndSettle();
-    expect(find.text('18 requests'), findsOneWidget);
+    expect(find.text('27 requests'), findsOneWidget);
   });
 }

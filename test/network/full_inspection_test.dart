@@ -29,6 +29,8 @@ void main() {
         ),
       );
       expect(find.byType(RichText).evaluate().length, lessThan(100));
+      await tester.tap(find.text('Find'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'item-199');
       await tester.pump(const Duration(milliseconds: 150));
       await tester.pumpAndSettle();
@@ -81,6 +83,10 @@ void main() {
         find.textContaining('"name": "Ada"', findRichText: true),
         findsNothing,
       );
+      await tester.tap(find.byTooltip('Clear selection'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Find'));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField), 'Ada');
       await tester.pump(const Duration(milliseconds: 150));
       await tester.pumpAndSettle();
@@ -121,15 +127,16 @@ void main() {
         ),
       ),
     );
-    await tester.tap(find.byTooltip('Inspect JWT · decode'));
+    await tester.tap(find.textContaining('accessToken', findRichText: true));
     await tester.pumpAndSettle();
-    expect(find.text('JWT decoded'), findsOneWidget);
+    await tester.tap(find.text('Decode JWT'));
+    await tester.pumpAndSettle();
+    expect(find.text('JWT'), findsOneWidget);
     expect(find.textContaining('claim-secret'), findsOneWidget);
-    expect(
-      find.text('Decoded locally · signature not verified'),
-      findsOneWidget,
-    );
-    await tester.tap(find.byTooltip('Copy JWT Claims'));
+    expect(find.textContaining('signature is not verified'), findsOneWidget);
+    await tester.tap(find.textContaining('"claims": {', findRichText: true));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Copy object'));
     await tester.pumpAndSettle();
     expect(jsonDecode(copied!)['password'], 'claim-secret');
     expect(tester.takeException(), isNull);
@@ -211,11 +218,15 @@ void main() {
         expect(copied, contains('query-secret'));
         await tester.tap(find.text('Request'));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('Headers (1)'));
+        await tester.tap(find.text('Headers').hitTestable());
         await tester.pumpAndSettle();
-        await tester.tap(find.byTooltip('Decode JWT'));
+        await tester.tap(
+          find.textContaining('authorization', findRichText: true),
+        );
         await tester.pumpAndSettle();
-        expect(find.text('JWT decoded'), findsOneWidget);
+        await tester.tap(find.text('Decode JWT'));
+        await tester.pumpAndSettle();
+        expect(find.text('JWT'), findsOneWidget);
         expect(find.textContaining('claim-secret'), findsOneWidget);
         expect(tester.takeException(), isNull);
       },

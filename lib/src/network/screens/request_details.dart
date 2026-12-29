@@ -1,420 +1,456 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dev_rig/src/core/core.dart';
 
-import '../analysis/analysis.dart';
 import '../design/inspector_style.dart';
-import '../explorer/json_explorer.dart';
-import '../explorer/jwt_details.dart';
-import '../widgets/copy_action.dart';
+import '../explorer/json_controller.dart';
+import '../explorer/plain_text_body.dart';
+import '../traffic/traffic_labels.dart';
+import '../widgets/collapsing_pages.dart';
+import '../widgets/inspector_fields.dart';
+import '../widgets/inspector_page.dart';
 
-String elapsedLabel(Duration? elapsed) => elapsed == null
-    ? 'In flight'
-    : elapsed.inMilliseconds >= 1000
-    ? '${(elapsed.inMicroseconds / 1000000).toStringAsFixed(2)} s'
-    : '${elapsed.inMilliseconds} ms';
-String statusLabel(CapturedOperation record) =>
-    record.status == TrafficStatus.pending
-    ? 'Pending'
-    : record.status == TrafficStatus.cancelled
-    ? 'Cancelled'
-    : record.deliveredResponse?.statusCode.toString() ?? 'Transport error';
-Color statusColor(BuildContext context, CapturedOperation record) {
-  if (record.status == TrafficStatus.failed ||
-      (record.deliveredResponse?.statusCode ?? 0) >= 400) {
-    return Theme.of(context).colorScheme.error;
-  }
-  if (record.status == TrafficStatus.pending ||
-      record.status == TrafficStatus.cancelled) {
-    return Theme.of(context).colorScheme.tertiary;
-  }
-  return Theme.of(context).brightness == Brightness.dark
-      ? const Color(0xff78dcc0)
-      : const Color(0xff08765c);
-}
-
-/// Request details are reusable in a desktop pane or a normal Navigator route.
-class NetworkRequestDetails extends StatefulWidget {
+/// One request, in a desktop pane or as a page of its own.
+///
+/// The summary scrolls away and the tabs stay. Swipe to change tabs, and tap
+/// rows to select them.
+class NetworkRequestDetails extends StatelessWidget {
   const NetworkRequestDetails({
     required this.record,
     this.redactionPolicy,
+    this.onBack,
     super.key,
   });
+
   final RedactionPolicy? redactionPolicy;
   final CapturedOperation record;
+
+  /// Shows a back button when this fills a page without an app bar.
+  final VoidCallback? onBack;
+
   @override
-  State<NetworkRequestDetails> createState() => _NetworkRequestDetailsState();
+  Widget build(BuildContext context) => CollapsingPages(
+    labels: const ['Overview', 'Request', 'Response', 'Timing'],
+    initialPage: 2,
+    onBack: onBack,
+    header: _Summary(record: record, policy: redactionPolicy, onBack: onBack),
+    pageBuilder: (context, index, page) => switch (index) {
+      0 => _FieldsPage(
+        page: page,
+        failure: record.failure,
+        title: 'Overview',
+        fields: _overview(record, redactionPolicy),
+      ),
+      1 => _PayloadPage(
+        page: page,
+        policy: redactionPolicy,
+        headers: record.request.headers,
+        query: record.request.uri.queryParametersAll,
+        body: record.request.body,
+      ),
+      2 => _PayloadPage(
+        page: page,
+        policy: redactionPolicy,
+        headers: record.deliveredResponse?.headers ?? const {},
+        body: record.deliveredResponse?.body,
+        failure: record.failure,
+        pending: record.status == TrafficStatus.pending,
+        noResponse:
+            record.deliveredResponse == null &&
+            record.status != TrafficStatus.pending,
+      ),
+      _ => _FieldsPage(
+        page: page,
+        title: 'Timing',
+        fields: _timing(record),
+        note:
+            'Measured with a monotonic clock. Dio does not expose DNS, TLS or '
+            'send-phase timings here; no phase durations are inferred.',
+      ),
+    },
+  );
+
+  static List<InspectorField> _overview(
+    CapturedOperation record,
+    RedactionPolicy? policy,
+  ) {
+    final response = record.deliveredResponse;
+    final size = response?.body?.originalSizeBytes;
+    return [
+      InspectorField('Status', statusLabel(record)),
+      InspectorField('Method', record.request.method),
+      InspectorField('URL', record.request.uri.toString(), policy: policy),
+      InspectorField('Host', record.request.uri.authority),
+      InspectorField('Path', record.request.uri.path),
+      InspectorField('Duration', elapsedLabel(record.elapsed)),
+      InspectorField(
+        'Content type',
+        response?.headers['content-type']?.join(', ') ?? 'Not reported',
+      ),
+      InspectorField(
+        'Body size',
+        size == null ? 'Not reported' : '$size bytes',
+      ),
+      InspectorField('Outcome', record.status.name),
+      InspectorField('Captured by', record.captureSource),
+      InspectorField('Operation', record.id),
+      InspectorField('Attempt', record.attempts.last.id),
+    ];
+  }
+
+  static List<InspectorField> _timing(CapturedOperation record) => [
+    InspectorField('Total', elapsedLabel(record.elapsed)),
+    InspectorField('Started', record.startedAtUtc.toIso8601String()),
+    InspectorField('Ended', record.endedAtUtc?.toIso8601String() ?? 'Pending'),
+  ];
 }
 
-class _NetworkRequestDetailsState extends State<NetworkRequestDetails> {
-  var _tab = 2;
+class _Summary extends StatelessWidget {
+  const _Summary({required this.record, this.policy, this.onBack});
+
+  final CapturedOperation record;
+  final RedactionPolicy? policy;
+  final VoidCallback? onBack;
+
   @override
   Widget build(BuildContext context) {
-    final record = widget.record;
-    final scheme = Theme.of(context).colorScheme;
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 18, 12, 12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final theme = Theme.of(context);
+    final redacted = policy?.enabled != false;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        InspectorPill(
-                          record.request.method,
-                          color: scheme.primary,
-                        ),
-                        InspectorPill(
-                          statusLabel(record),
-                          color: statusColor(context, record),
-                        ),
-                      ],
+              if (onBack != null)
+                IconButton(
+                  tooltip: 'Back',
+                  onPressed: onBack,
+                  icon: const BackButtonIcon(),
+                )
+              else
+                const SizedBox(width: 12, height: 48),
+              Expanded(
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    InspectorPill(
+                      record.request.method,
+                      color: theme.colorScheme.primary,
                     ),
+                    InspectorPill(
+                      statusLabel(record),
+                      color: statusColor(context, record),
+                    ),
+                  ],
+                ),
+              ),
+              PopupMenuButton<String>(
+                tooltip: 'Copy request',
+                icon: const Icon(Icons.more_horiz),
+                onSelected: (value) {
+                  final (text, confirmation) = switch (value) {
+                    'curl' => (formatCurl(record, policy: policy), 'cURL'),
+                    'url' => (record.request.uri.toString(), 'URL'),
+                    _ => (formatRecordJson(record, policy: policy), 'record'),
+                  };
+                  InspectorPage.copy(context, text, 'Copied $confirmation');
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'url',
+                    child: Text(redacted ? 'Copy redacted URL' : 'Copy URL'),
                   ),
-                  PopupMenuButton<String>(
-                    tooltip: 'Copy request',
-                    onSelected: (value) =>
-                        copyInspectorText(context, switch (value) {
-                          'curl' => formatCurl(
-                            record,
-                            policy: widget.redactionPolicy,
-                          ),
-                          'url' => record.request.uri.toString(),
-                          _ => formatRecordJson(
-                            record,
-                            policy: widget.redactionPolicy,
-                          ),
-                        }),
-                    itemBuilder: (_) => [
-                      PopupMenuItem(
-                        value: 'url',
-                        child: Text(
-                          widget.redactionPolicy?.enabled == false
-                              ? 'Copy URL'
-                              : 'Copy redacted URL',
-                        ),
-                      ),
-                      PopupMenuItem(
-                        value: 'curl',
-                        child: Text(
-                          widget.redactionPolicy?.enabled == false
-                              ? 'Copy cURL'
-                              : 'Copy redacted cURL',
-                        ),
-                      ),
-                      const PopupMenuItem(
-                        value: 'json',
-                        child: Text('Copy record JSON'),
-                      ),
-                    ],
+                  PopupMenuItem(
+                    value: 'curl',
+                    child: Text(redacted ? 'Copy redacted cURL' : 'Copy cURL'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'json',
+                    child: Text('Copy record JSON'),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              SelectableText(
-                record.request.uri.toString(),
-                minLines: 1,
-                maxLines: 3,
-                style: inspectorMono.copyWith(fontSize: 13),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                '${elapsedLabel(record.elapsed)}  ·  ${record.captureSource}  ·  ${record.startedAtUtc.toLocal().toString().split('.').first}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
             ],
           ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final (index, label) in [
-                'Overview',
-                'Request',
-                'Response',
-                'Timing',
-              ].indexed)
-                Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      foregroundColor: _tab == index
-                          ? scheme.primary
-                          : scheme.onSurfaceVariant,
-                      backgroundColor: _tab == index
-                          ? scheme.primaryContainer.withValues(alpha: .4)
-                          : null,
-                    ),
-                    onPressed: () => setState(() => _tab = index),
-                    child: Text(label),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 2, 12, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  record.request.uri.toString(),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: inspectorMono.copyWith(
+                    fontSize: 13,
+                    color: theme.colorScheme.onSurface,
                   ),
                 ),
-            ],
+                const SizedBox(height: 6),
+                Text(
+                  '${elapsedLabel(record.elapsed)}  ·  ${record.startedAtUtc.toLocal().toString().split('.').first}',
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        const Divider(),
-        Expanded(
-          child: IndexedStack(
-            index: _tab,
+        ],
+      ),
+    );
+  }
+}
+
+class _FieldsPage extends StatefulWidget {
+  const _FieldsPage({
+    required this.page,
+    required this.title,
+    required this.fields,
+    this.failure,
+    this.note,
+  });
+
+  final CollapsingPage page;
+  final String title;
+  final List<InspectorField> fields;
+  final FailureSnapshot? failure;
+  final String? note;
+
+  @override
+  State<_FieldsPage> createState() => _FieldsPageState();
+}
+
+class _FieldsPageState extends State<_FieldsPage> {
+  final _fields = FieldsController();
+
+  @override
+  void dispose() {
+    _fields.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _fields.sections = {widget.title: widget.fields};
+    return InspectorPage(
+      page: widget.page,
+      fields: _fields,
+      content: (onSelected) => [
+        SliverToBoxAdapter(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _Overview(record: record),
-              _PayloadPane(
-                policy: widget.redactionPolicy,
-                key: ValueKey('${record.id}-request'),
-                headers: record.request.headers,
-                query: record.request.uri.queryParametersAll,
-                body: record.request.body,
+              if (widget.failure case final failure?) _FailureBanner(failure),
+              FieldTable(
+                title: widget.title,
+                controller: _fields,
+                onSelected: onSelected,
               ),
-              _PayloadPane(
-                policy: widget.redactionPolicy,
-                key: ValueKey('${record.id}-response'),
-                headers: record.deliveredResponse?.headers ?? {},
-                body: record.deliveredResponse?.body,
-                failure: record.failure,
-                pending: record.status == TrafficStatus.pending,
-                noResponse:
-                    record.deliveredResponse == null &&
-                    record.status != TrafficStatus.pending,
-              ),
-              _Timing(record: record),
+              if (widget.note case final note?)
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    note,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
       ],
     );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final minimumHeight =
-            600 * MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
-        return constraints.maxHeight < minimumHeight
-            ? SingleChildScrollView(
-                child: SizedBox(height: minimumHeight, child: content),
-              )
-            : content;
-      },
-    );
   }
 }
 
-class _Overview extends StatelessWidget {
-  const _Overview({required this.record});
-  final CapturedOperation record;
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(20),
-    children: [
-      Text('REQUEST OVERVIEW', style: Theme.of(context).textTheme.labelSmall),
-      const SizedBox(height: 18),
-      for (final item in {
-        'Status': statusLabel(record),
-        'Method': record.request.method,
-        'Host': record.request.uri.authority,
-        'Path': record.request.uri.path,
-        'Duration': elapsedLabel(record.elapsed),
-        'Content type':
-            record.deliveredResponse?.headers['content-type']?.join(', ') ??
-            'Not reported',
-        'Original body size':
-            record.deliveredResponse?.body?.originalSizeBytes == null
-            ? 'Not reported'
-            : '${record.deliveredResponse!.body!.originalSizeBytes} bytes',
-        'Outcome': record.status.name,
-        'Origin': 'Network',
-        'Operation': record.id,
-        'Attempt': record.attempts.last.id,
-      }.entries)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(item.key, style: Theme.of(context).textTheme.labelSmall),
-              const SizedBox(height: 4),
-              SelectableText(item.value, style: inspectorMono),
-            ],
-          ),
-        ),
-      if (record.failure != null)
-        Text(
-          record.failure!.message ?? record.failure!.category.name,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
-    ],
-  );
-}
-
-class _PayloadPane extends StatelessWidget {
-  const _PayloadPane({
+class _PayloadPage extends StatefulWidget {
+  const _PayloadPage({
+    required this.page,
     required this.headers,
     this.policy,
-    this.query,
+    this.query = const {},
     this.body,
     this.failure,
     this.pending = false,
     this.noResponse = false,
-    super.key,
   });
+
+  final CollapsingPage page;
   final Map<String, List<String>> headers;
   final RedactionPolicy? policy;
-  final Map<String, List<String>>? query;
+  final Map<String, List<String>> query;
   final BodyPreview? body;
   final FailureSnapshot? failure;
   final bool pending;
   final bool noResponse;
+
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      if (failure != null)
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          color: Theme.of(context).colorScheme.errorContainer
-              .withValues(alpha: .35),
-          child: Text('${failure!.category.name}: ${failure!.message ?? ''}'),
-        ),
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxHeight: 210),
-        child: SingleChildScrollView(
+  State<_PayloadPage> createState() => _PayloadPageState();
+}
+
+class _PayloadPageState extends State<_PayloadPage> {
+  final _fields = FieldsController();
+  late var _json = _createJson();
+
+  JsonController? _createJson() => switch (widget.body?.text) {
+    final text? => JsonController(text, policy: widget.policy),
+    null => null,
+  };
+
+  @override
+  void didUpdateWidget(_PayloadPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.body?.text == widget.body?.text &&
+        oldWidget.policy == widget.policy) {
+      return;
+    }
+    _json?.dispose();
+    _json = _createJson();
+  }
+
+  @override
+  void dispose() {
+    _fields.dispose();
+    _json?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final headers = InspectorField.fromHeaders(
+      widget.headers,
+      policy: widget.policy,
+    );
+    final query = InspectorField.fromHeaders(
+      widget.query,
+      policy: widget.policy,
+    );
+    _fields.sections = {'Headers': headers, 'Query parameters': query};
+    final body = widget.body;
+    final json = _json;
+    return InspectorPage(
+      page: widget.page,
+      fields: _fields,
+      json: json,
+      content: (onSelected) => [
+        SliverToBoxAdapter(
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _HeaderTable(title: 'Headers', values: headers),
-              if (query != null && query!.isNotEmpty)
-                _HeaderTable(title: 'Query parameters', values: query!),
+              if (widget.failure case final failure?) _FailureBanner(failure),
+              FieldSection(
+                title: 'Headers',
+                controller: _fields,
+                onSelected: onSelected,
+              ),
+              if (query.isNotEmpty)
+                FieldSection(
+                  title: 'Query parameters',
+                  controller: _fields,
+                  onSelected: onSelected,
+                ),
+              const Divider(height: 1),
+              if (widget.pending)
+                const _EmptyBody('Waiting for response…', Icons.hourglass_empty)
+              else if (json == null)
+                _EmptyBody(
+                  body?.unavailableReason ??
+                      (widget.noResponse
+                          ? 'No HTTP response received.'
+                          : 'No body.'),
+                  widget.noResponse
+                      ? Icons.cloud_off_outlined
+                      : Icons.data_object,
+                )
+              else ...[
+                SectionHeading(
+                  'Body',
+                  detail: json.tree == null
+                      ? null
+                      : json.lines.length == 1
+                      ? '1 line'
+                      : '${json.lines.length} lines',
+                ),
+                if (body!.isRedacted || body.isTruncated) _BodyNote(body),
+                if (json.tree == null)
+                  PlainTextBody(json.text, note: notJsonNote),
+              ],
             ],
           ),
         ),
-      ),
-      if (body?.isRedacted == true || body?.isTruncated == true)
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          color: Theme.of(context).colorScheme.tertiaryContainer
-              .withValues(alpha: .35),
-          child: Text(
-            [
-              if (body!.isRedacted) 'Sensitive content redacted or omitted',
-              if (body!.isTruncated) 'Preview limit reached',
-            ].join(' · '),
-            style: const TextStyle(fontSize: 12),
-          ),
-        ),
-      Expanded(
-        child: pending
-            ? const Center(child: Text('Waiting for response…'))
-            : body?.text != null
-            ? JsonExplorer(text: body!.text!, redactionPolicy: policy)
-            : Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        noResponse
-                            ? Icons.cloud_off_outlined
-                            : Icons.data_object,
-                        size: 32,
-                        color: Theme.of(context).colorScheme.outline,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        body?.unavailableReason ??
-                            (noResponse
-                                ? 'No HTTP response received.'
-                                : 'No body.'),
-                        textAlign: TextAlign.center,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-      ),
-    ],
+      ],
+    );
+  }
+}
+
+class _FailureBanner extends StatelessWidget {
+  const _FailureBanner(this.failure);
+
+  final FailureSnapshot failure;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+    color: Theme.of(context).colorScheme.errorContainer.withValues(alpha: .35),
+    child: Text([failure.category.name, ?failure.message].join(': ')),
   );
 }
 
-class _HeaderTable extends StatelessWidget {
-  const _HeaderTable({required this.title, required this.values});
-  final String title;
-  final Map<String, List<String>> values;
+class _BodyNote extends StatelessWidget {
+  const _BodyNote(this.body);
+
+  final BodyPreview body;
+
   @override
-  Widget build(BuildContext context) => ExpansionTile(
-    dense: true,
-    title: Text(
-      '$title (${values.length})',
-      style: const TextStyle(fontSize: 12),
+  Widget build(BuildContext context) {
+    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Row(
+        children: [
+          Icon(
+            body.isRedacted ? Icons.lock_outline : Icons.content_cut,
+            size: 14,
+            color: muted,
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              [
+                if (body.isRedacted) 'Sensitive content redacted or omitted',
+                if (body.isTruncated) 'Preview limit reached',
+              ].join(' · '),
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: muted),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyBody extends StatelessWidget {
+  const _EmptyBody(this.message, this.icon);
+
+  final String message;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 56),
+    child: Column(
+      children: [
+        Icon(icon, size: 32, color: Theme.of(context).colorScheme.outline),
+        const SizedBox(height: 12),
+        Text(message, textAlign: TextAlign.center),
+      ],
     ),
-    childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-    children: [
-      if (values.isEmpty)
-        const Align(
-          alignment: Alignment.centerLeft,
-          child: Text('None recorded', style: inspectorMono),
-        ),
-      for (final entry in values.entries)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: SelectableText(
-                  '${entry.key}: ${entry.value.join(', ')}',
-                  style: inspectorMono,
-                ),
-              ),
-              for (final value in entry.value.where(looksLikeJwt))
-                IconButton(
-                  tooltip: 'Decode JWT',
-                  icon: const Icon(Icons.data_object, size: 18),
-                  onPressed: () => showJwtInspector(context, value),
-                ),
-              IconButton(
-                tooltip: 'Copy ${entry.key}',
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.copy, size: 14),
-                onPressed: () =>
-                    copyInspectorText(context, entry.value.join(', ')),
-              ),
-            ],
-          ),
-        ),
-    ],
-  );
-}
-
-class _Timing extends StatelessWidget {
-  const _Timing({required this.record});
-  final CapturedOperation record;
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(20),
-    children: [
-      Text(
-        elapsedLabel(record.elapsed),
-        style: Theme.of(context).textTheme.headlineLarge,
-      ),
-      const SizedBox(height: 4),
-      const Text('Overall elapsed time'),
-      const SizedBox(height: 24),
-      SelectableText(
-        'Started  ${record.startedAtUtc.toIso8601String()}\nEnded    ${record.endedAtUtc?.toIso8601String() ?? 'Pending'}',
-        style: inspectorMono,
-      ),
-      const SizedBox(height: 24),
-      const Text(
-        'Measured with a monotonic clock. Dio does not expose DNS, TLS or send-phase timings here; no phase durations are inferred.',
-      ),
-    ],
   );
 }

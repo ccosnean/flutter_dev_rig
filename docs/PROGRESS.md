@@ -1,6 +1,41 @@
 # Dev Rig progress
 
-## Current update — DevRig wrapper, tools page and global triggers
+## Current update — build info, a demo session and header decoders
+
+Headers and query parameters now go through the same recognizer as bodies, with decoders
+for credentials, cookies, challenges, traces, links, digests and more. One sheet shows
+every decoded value and replaces the JWT and Base64 dialogs.
+
+`BuildInfoTool` is the second built-in tool. It uses `package_info_plus`, the first plugin
+Dev Rig depends on; see [the architecture notes](architecture.md) for what that costs.
+
+The example app has a Play demo button of its own; Dev Rig itself only lists working
+tools. The app and the showcase share one simulated session of 27 calls that covers every
+status, body kind and decoder. It replaced 18 near-identical records, and showed three
+display bugs right away, now fixed: wrapped JSON lines could lose their last line, long
+methods were cut off, and groups with only pending calls had a wrong average.
+
+Checked on an iOS simulator with the real plugin: the example app, the five-tap trigger,
+the demo, decoding and Build info. Not checked on a physical phone, and on Android only
+that a release build works.
+
+pub.dev takes off 10 points because Flutter 3.50 deprecates the built-in Material library
+in favor of `material_ui`. Moving to it needs a newer minimum Flutter version.
+
+## Both inspector pages built around scrolling
+
+The traffic list got the same treatment as the details below: one scroll view with a
+small title bar, and a floating bar for search, filters and views. Status filters moved
+into the filter sheet, and filters accept several values. The gap at 2× text on short
+screens is closed.
+
+## Request details built around scrolling and selection
+
+The summary collapses, tabs swipe, and rows are selected instead of carrying small
+buttons. See [the interaction notes](ux-spec.md) for the details. JSON line positions are
+computed once, so scrolling costs the same anywhere in a body of 50,000 lines.
+
+## DevRig wrapper, tools page and global triggers
 
 `DevRig` wraps the app, opens a page of built-in and custom tools, and is dropped from
 builds without `DEV_RIG=true`. Two-finger long press and rapid taps open it. Shake was
@@ -80,7 +115,7 @@ Validation: `bash tools/check.sh` passed with **91 tests** (49 core, 22 Dio,
 18 Flutter, 2 showcase), clean analyzers and a successful web build. The real HTTP
 smoke tool now supports `--full`; both full-content and redacted runs passed,
 **28 requests each**. The explicit renderer capture tool passed and refreshed
-screenshots, including [JWT details](images/inspector-jwt.png). Browser automation
+screenshots, including [JWT details](../screenshots/jwt.png). Browser automation
 remains unavailable; no new manual browser/device check is claimed.
 
 The following M1–M6 report is the historical delivery before this requested change.
@@ -167,12 +202,16 @@ unit tests exercise 5,000 nested objects and depth limits; a widget test verifie
 
 ### Screenshots and manual checks
 
+From the example app on an iOS simulator, by `tools/take_screenshots.sh`: the
+[overview](../screenshots/overview.webp) and the pictures next to it.
+
 Reviewed actual Flutter renderer captures:
 
 - [Desktop, dark](images/inspector-desktop-dark.png)
 - [Desktop, light](images/inspector-desktop-light.png)
-- [Phone, traffic](images/inspector-mobile-list.png)
+- [Phone, endpoints](images/inspector-mobile-endpoints.png)
 - [Phone, detail](images/inspector-mobile-detail.png)
+- [Phone, selection](images/inspector-mobile-selection.png)
 
 The browser automation surface reported `Browser is not available: chrome`.
 Consequently no browser clicking, manual browser clipboard, device/simulator,

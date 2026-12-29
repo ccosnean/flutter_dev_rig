@@ -1,9 +1,20 @@
 import 'package:flutter/material.dart';
 
+/// iOS, macOS and Windows have no font called monospace.
 const inspectorMono = TextStyle(
   fontFamily: 'monospace',
+  fontFamilyFallback: ['Menlo', 'Consolas', 'Courier New'],
   fontSize: 12,
   height: 1.5,
+  // Otherwise Material adds some, and text no longer matches its measured size.
+  letterSpacing: 0,
+);
+
+/// A dotted underline marks values that the actions can decode or explain.
+TextStyle recognizedStyle(Color color) => TextStyle(
+  decoration: TextDecoration.underline,
+  decorationStyle: TextDecorationStyle.dotted,
+  decorationColor: color.withValues(alpha: .6),
 );
 
 class InspectorPill extends StatelessWidget {

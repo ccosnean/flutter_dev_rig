@@ -81,7 +81,10 @@ void main() {
         expect(find.text('Every request has a story.'), findsOneWidget);
         await tester.tap(find.byKey(ValueKey(id)));
         await tester.pumpAndSettle();
-        expect(find.byType(JsonExplorer), findsOneWidget);
+        expect(
+          find.textContaining('"name": "Ada"', findRichText: true),
+          findsOneWidget,
+        );
         expect(
           find.text('Sensitive content redacted or omitted'),
           findsOneWidget,
@@ -105,7 +108,7 @@ void main() {
       await show(tester, size: const Size(390, 844));
       await tester.tap(find.byKey(ValueKey(id)));
       await tester.pumpAndSettle();
-      expect(find.text('Request details'), findsOneWidget);
+      expect(find.byType(NetworkRequestDetails), findsOneWidget);
       session.clear();
       await tester.pumpAndSettle();
       expect(find.text('This request was cleared or evicted.'), findsOneWidget);
@@ -134,22 +137,32 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Filters'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('5xx'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(const Offset(20, 20));
       await tester.pumpAndSettle();
       expect(find.byKey(ValueKey(id)), findsOneWidget);
       expect(find.text('/items/2'), findsNothing);
-      await tester.enterText(find.byType(TextField).first, 'nothing');
+      await tester.tap(find.byTooltip('Search'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField), 'nothing');
       await tester.pump(const Duration(milliseconds: 200));
       await tester.pumpAndSettle();
       expect(find.text('No matching requests'), findsOneWidget);
-      await tester.tap(find.text('Reset filters'));
+      await tester.tap(find.text('Reset filters').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Clear search'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Show as'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Endpoints'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('calls ·'), findsWidgets);
+      expect(find.text('GET /items/2'), findsOneWidget);
       await tester.tap(find.text('Paths'));
       await tester.pumpAndSettle();
-      expect(find.text('https://example.test'), findsOneWidget);
+      expect(find.text('example.test'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -162,18 +175,16 @@ void main() {
     await show(tester);
     await tester.tap(find.byTooltip('Filters'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Slow requests'));
+    await tester.tap(find.text('500 ms'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byType(DropdownButtonFormField<int>));
+    expect(find.text('2 of 2 requests'), findsWidgets);
+    await tester.tap(find.text('1 s'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('1000 ms').last);
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Close filters'));
+    await tester.tapAt(const Offset(20, 20));
     await tester.pumpAndSettle();
     expect(find.byKey(ValueKey(quick)), findsNothing);
     expect(find.byKey(ValueKey(slow)), findsOneWidget);
-    expect(find.text('≥ 1000 ms'), findsOneWidget);
-    await tester.tap(find.text('Reset filters'));
+    await tester.tap(find.text('≥ 1 s'));
     await tester.pumpAndSettle();
     expect(find.byKey(ValueKey(quick)), findsOneWidget);
   });
@@ -232,8 +243,8 @@ void main() {
     await tester.tap(find.text('DELETE'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Request details'), findsOneWidget);
-    expect(find.text('Transport error'), findsWidgets);
+    expect(find.byType(NetworkRequestDetails), findsOneWidget);
+    expect(find.text('No response'), findsWidgets);
   });
 
   testWidgets('JSON search reveals descendants and JWT actions stay safe', (
@@ -249,17 +260,23 @@ void main() {
         ),
       ),
     );
+    await tester.tap(find.text('Find'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'needle');
     await tester.pump(const Duration(milliseconds: 180));
     await tester.pumpAndSettle();
     expect(find.text('1/1'), findsOneWidget);
     expect(find.textContaining('needle', findRichText: true), findsWidgets);
-    await tester.tap(find.byTooltip('Inspect JWT · redacted'));
+    await tester.tap(find.textContaining('accessToken', findRichText: true));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Decode'), findsNothing);
+    await tester.tap(find.text('About token'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Claims are not retained'), findsOneWidget);
     expect(find.textContaining('Decode'), findsNothing);
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('Claims are not retained'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -275,6 +292,8 @@ void main() {
       ),
     );
     expect(find.byType(RichText).evaluate().length, lessThan(100));
+    await tester.tap(find.text('Find'));
+    await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'item-1499');
     await tester.pump(const Duration(milliseconds: 180));
     await tester.pumpAndSettle();

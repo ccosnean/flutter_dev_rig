@@ -9,7 +9,23 @@ abstract final class DevRigTheme {
     final scheme = ColorScheme.fromSeed(
       seedColor: const Color(0xff4c6fff),
       brightness: brightness,
+      // The generated greys are pinkish next to these blue surfaces.
       surface: dark ? const Color(0xff10141d) : const Color(0xfff7f8fc),
+      surfaceContainerLowest: dark
+          ? const Color(0xff0c1018)
+          : const Color(0xffffffff),
+      surfaceContainerLow: dark
+          ? const Color(0xff161b26)
+          : const Color(0xfff1f3f9),
+      surfaceContainer: dark
+          ? const Color(0xff1a202c)
+          : const Color(0xffebeef6),
+      surfaceContainerHigh: dark
+          ? const Color(0xff212835)
+          : const Color(0xffe6e9f2),
+      surfaceContainerHighest: dark
+          ? const Color(0xff2b3341)
+          : const Color(0xffe0e4ee),
     );
     return ThemeData(
       useMaterial3: true,

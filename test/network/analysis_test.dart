@@ -146,8 +146,8 @@ void main() {
       expect(
         const TrafficQuery(
           search: 'items',
-          status: StatusFilter.serverError,
-          method: 'GET',
+          statuses: {StatusFilter.serverError},
+          methods: {'GET'},
           minimumElapsed: Duration(milliseconds: 500),
         ).apply(session.records),
         hasLength(1),
@@ -201,7 +201,7 @@ void main() {
         add('/items/${i % 12}', code: i % 7 == 0 ? 500 : 200);
       }
       final watch = Stopwatch()..start();
-      final results = const TrafficQuery(status: StatusFilter.serverError)
+      final results = const TrafficQuery(statuses: {StatusFilter.serverError})
           .apply(session.records);
       expect(results, isNotEmpty);
       expect(groupEndpoints(session.records), hasLength(12));

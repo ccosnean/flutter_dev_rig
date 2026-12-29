@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:dev_rig_showcase/sample_traffic.dart';
+import 'package:dev_rig_showcase/demo_session.dart';
 import 'package:flutter_dev_rig/headless.dart';
 
 void main() {
@@ -10,10 +10,10 @@ void main() {
     limits: SessionLimits(maxRecords: 1500, maxRetainedBytes: 32 * 1024 * 1024),
   );
   final capture = Stopwatch()..start();
-  loadSampleTraffic(session, count: 1200);
+  loadDemoSession(session, count: 1200);
   capture.stop();
   final query = Stopwatch()..start();
-  final failed = const TrafficQuery(status: StatusFilter.clientError)
+  final failed = const TrafficQuery(statuses: {StatusFilter.clientError})
       .apply(session.records);
   final groups = groupEndpoints(session.records);
   final paths = buildPathTree(session.records);

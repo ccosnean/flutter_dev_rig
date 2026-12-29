@@ -1,5 +1,6 @@
 import 'dart:io';
 
+const _productPath = 'lib/src/core/product.dart';
 final _version = RegExp(r'^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$');
 
 /// `dart run tools/release.dart 0.2.0` prepares the release commit and tag.
@@ -43,6 +44,14 @@ void _prepare(String version) {
     ),
   );
 
+  final product = File(_productPath);
+  product.writeAsStringSync(
+    product.readAsStringSync().replaceFirst(
+      RegExp("devRigVersion = '.+'"),
+      "devRigVersion = '$version'",
+    ),
+  );
+
   // The example's lockfile records this package's version.
   _run('flutter', ['pub', 'get'], directory: 'example');
   _verify('v$version', printNotes: false);
@@ -60,6 +69,11 @@ void _verify(String tag, {bool printNotes = true}) {
   final pubspec = File('pubspec.yaml').readAsStringSync();
   if (!pubspec.split('\n').contains('version: $version')) {
     _fail('pubspec.yaml does not match $version.');
+  }
+  if (!File(_productPath)
+      .readAsStringSync()
+      .contains("devRigVersion = '$version'")) {
+    _fail('$_productPath does not match $version.');
   }
   final notes = _section(File('CHANGELOG.md').readAsStringSync(), version);
   if (notes == null || notes.isEmpty) _fail('CHANGELOG.md has no $version.');

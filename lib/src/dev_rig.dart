@@ -5,6 +5,7 @@ import 'app/dev_rig_build.dart';
 import 'app/dev_rig_host.dart';
 import 'app/dev_rig_tool.dart';
 import 'app/global_trigger.dart';
+import 'build_info_tool.dart';
 import 'core/core.dart';
 import 'dio/dev_rig_dio_interceptor.dart';
 import 'network_tool.dart';
@@ -34,8 +35,8 @@ class DevRig extends StatelessWidget {
 
   final Widget child;
 
-  /// The network inspector.
-  static List<DevRigTool> defaultTools() => [NetworkTool()];
+  /// The network inspector and build info.
+  static List<DevRigTool> defaultTools() => [NetworkTool(), BuildInfoTool()];
 
   /// A two-finger long press, and five fast taps in the same spot.
   static List<GlobalTrigger> defaultTriggers() => [

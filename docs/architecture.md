@@ -8,8 +8,10 @@ flowchart BT
   network --> core[core: models, redaction, session, export]
   analysis --> core
   dio[dio: capture] --> core
-  rig[DevRig, NetworkTool] --> app[app: build flag, theme, host, tools page, triggers]
+  rig[DevRig, NetworkTool, BuildInfoTool] --> app[app: build flag, theme, host, tools page, triggers]
   rig --> network
+  rig --> info[build_info: app, build and device facts]
+  info --> widgets[network/widgets: shared rows, title and floating bar]
   rig --> dio
 ```
 
@@ -23,7 +25,7 @@ passed as functions so that the app's own ones are dropped too.
 
 Native builds are stricter than web: the compiler analyses any function passed as a
 value, even if it's never called, and keeps the Flutter widgets it mentions. That's why
-the default tools are applied in `build` and `NetworkTool` checks the flag again. The
+the default tools are applied in `build` and the built-in tools check the flag again. The
 script covers web only, so after changing either, compare the size of a native release
 build with and without Dev Rig.
 
@@ -35,11 +37,16 @@ competing with the app's gestures.
 
 It's one package because Dart code an app doesn't reach is dropped from release builds,
 so splitting it wouldn't make apps smaller. The cost is that every app resolves Dio, even
-if it doesn't use it. Native plugin code and assets aren't tree-shaken, so a future tool
-that needs them belongs in its own package.
+if it doesn't use it.
 
-`tools/check_boundaries.dart` guards the imports between layers and unconditional
-dart:io imports.
+Native plugin code and assets aren't tree-shaken, so tools should be plain Dart. Build
+info is the exception: the app's version and installer are only available natively. In a
+small test app without the flag, `package_info_plus` 10.2 added 752 bytes to the arm64
+APK and about 16 KB to the iOS app, and the compiled Dart code kept its size. The version
+range starts at 8.3.0 so that apps on an older major version aren't forced to upgrade.
+
+`tools/check_boundaries.dart` guards the imports between layers. It allows dart:io only in
+files named `_io.dart`, which are imported conditionally.
 
 ```mermaid
 flowchart LR
@@ -94,8 +101,12 @@ parents, paths and children once, then lazily builds visible Flutter rows. Searc
 is capped at 500 matches and reveals ancestors. The widget opens every indexed
 container by default and flattens pretty JSON lines with opening/closing punctuation;
 the global index limits still apply and Flutter creates rows lazily. Selection does
-not collapse a node; chevrons do. Visible rows run bounded recognizers. JWT and
-Base64 decoding happen explicitly and locally. Full-content capture is selected
+not collapse a node; chevrons do. Visible rows run bounded recognizers.
+
+`recognizeValue` and `recognizeHeader` are the only way into decoding, for headers, query
+parameters, bodies and build details. Header syntaxes live in `header_decoders.dart`: each
+returns JSON, or null when a value doesn't follow the syntax, so a new one needs no UI.
+Decoding happens locally. Full-content capture is selected
 with RedactionPolicy.none(); the inspector passes that policy through details,
 decoding and export without changing the portable record schema.
 

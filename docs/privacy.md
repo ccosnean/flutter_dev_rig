@@ -79,8 +79,11 @@ No user `extra` metadata is collected.
 - Binary and streaming content is not decoded or consumed. Dio's own decoding or
   buffering behavior is unchanged; the inspector adds no body buffering to streams.
 - Base64 inspection is explicit and bounded to 4,096 encoded characters. Decoded
-  JSON is sanitized; binary/invalid input and unstructured decoded text are omitted.
-  In full-content mode, Base64 UTF-8 text/JSON is shown without credential redaction.
+  JSON is sanitized; unstructured decoded text is omitted, and binary data shows only its
+  type and size. In full-content mode, text/JSON is shown without credential redaction,
+  and binary data with its first 64 bytes.
+- Headers and query parameters are decoded from what was retained. Credentials and
+  cookies are redacted on capture, so they can only be decoded in full-content mode.
   JWT header/claims decoding is available for captured tokens; redacted markers
   cannot be decoded. JWE decryption and signature verification are not implemented.
 
