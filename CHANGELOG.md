@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+The first stable version. The code is the same as in 0.1.0-dev.3.
+
+- **Network:** every Dio request, with search, filters, JSON you can explore, decoded
+  tokens, cookies and other headers, and copying as cURL.
+- **Build info:** which build is installed and what it runs on.
+- **Your own tools:** a button with a callback, or a page.
+- Open it by holding two fingers on the screen or tapping five times fast, or with a
+  trigger of your own.
+- Without `--dart-define=DEV_RIG=true`, the compiler drops its Dart code from your app.
+
+Coming from a dev version? The entries below list the breaking changes.
+
 ## 0.1.0-dev.3
 
 - **Search** and **Find** open the keyboard right away. They needed a second tap.

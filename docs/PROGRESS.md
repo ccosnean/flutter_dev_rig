@@ -16,8 +16,14 @@ display bugs right away, now fixed: wrapped JSON lines could lose their last lin
 methods were cut off, and groups with only pending calls had a wrong average.
 
 Checked on an iOS simulator with the real plugin: the example app, the five-tap trigger,
-the demo, decoding and Build info. Not checked on a physical phone, and on Android only
-that a release build works.
+the demo, decoding and Build info. Checked the same way on an Android 16 emulator, in
+debug and release mode, along with two fingers, the back button and gesture, the
+keyboard and a real request. Not checked on a physical phone.
+
+The Android run found that the search fields didn't get the focus when they opened, on
+every platform. The tests had missed it because `enterText` focuses a field by itself.
+
+On Android, Build info shows the system's build ID, not a version such as "Android 16".
 
 pub.dev takes off 10 points because Flutter 3.50 deprecates the built-in Material library
 in favor of `material_ui`. Moving to it needs a newer minimum Flutter version.

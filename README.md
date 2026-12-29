@@ -390,7 +390,8 @@ session, redaction, export, Dio capture and traffic analysis, without Flutter im
 - [Progress and what's next](docs/PROGRESS.md)
 - [Report an issue](https://github.com/ccosnean/flutter_dev_rig/issues)
 
-This is a preview release, so the API may change.
+Until 1.0, the API may change in minor versions such as 0.2.0. The
+[changelog](CHANGELOG.md) says how to upgrade.
 
 ## License
 
