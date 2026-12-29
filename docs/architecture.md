@@ -8,11 +8,30 @@ flowchart BT
   network --> core[core: models, redaction, session, export]
   analysis --> core
   dio[dio: capture] --> core
-  app[app: build flag, theme]
+  rig[DevRig, NetworkTool] --> app[app: build flag, theme, host, tools page, triggers]
+  rig --> network
+  rig --> dio
 ```
 
 `flutter_dev_rig.dart` exports everything. `headless.dart` exports `core`, `dio` and
 `network/analysis`, which are free of Flutter, for command-line scripts.
+
+`DevRig` is the only place that checks the build flag. When it's off, `build` returns the
+app and nothing else refers to the host, so the compiler drops it. Tools and triggers are
+passed as functions so that the app's own ones are dropped too.
+`tools/check_tree_shaking.sh` builds the example both ways and checks this.
+
+Native builds are stricter than web: the compiler analyses any function passed as a
+value, even if it's never called, and keeps the Flutter widgets it mentions. That's why
+the default tools are applied in `build` and `NetworkTool` checks the flag again. The
+script covers web only, so after changing either, compare the size of a native release
+build with and without Dev Rig.
+
+`DevRigHost` stacks Dev Rig above the app with its own navigator and theme. It isn't a
+MaterialApp, which would change the app's title and browser URL. While open it takes the
+back button first, and on Android it stops the covered pages from accepting the back
+gesture. Triggers listen on Flutter's global pointer route, so they see events without
+competing with the app's gestures.
 
 It's one package because Dart code an app doesn't reach is dropped from release builds,
 so splitting it wouldn't make apps smaller. The cost is that every app resolves Dio, even

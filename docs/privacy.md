@@ -101,7 +101,8 @@ estimate, not an exact heap cap; caller-held immutable snapshots and temporary
 encoding/decoding allocations remain outside it. Clear/close remove the store's
 references; previously returned snapshots cannot be revoked.
 
-Guard capture with `devRigEnabled`. It's on in debug and profile builds, and in release
-builds only when `DEV_RIG=true` is set, so set it only for authorized test builds.
+`DevRig.attachDio` captures only in builds made with `--dart-define=DEV_RIG=true`, so set
+it only for authorized test builds. If you use `DevRigDioInterceptor` directly, guard it
+with `devRigEnabled`.
 Interceptor order, CORS visibility, redirect handling and short-circuiting
 interceptors constrain what can be observed; see the README and architecture notes.

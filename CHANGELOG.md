@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Breaking:** Dev Rig is now off unless you pass `--dart-define=DEV_RIG=true`, in debug
+  and profile builds too.
+- `DevRig` wraps your app and `DevRig.attachDio` records a Dio client. No
+  `if (devRigEnabled)` guards are needed: without the flag they do nothing and the
+  compiler drops the rest.
+- A page with a button per tool. Add your own with `DevRigTool` and `DevRigTool.page`.
+- Global triggers open Dev Rig from anywhere: `TwoFingerLongPress` and `RapidTaps`.
+  Write your own with `GlobalTrigger` or `PointerTrigger`.
+
 ## 0.1.0-dev.1
 
 - Dev Rig is now one package. `flutter_dev_rig` includes everything from

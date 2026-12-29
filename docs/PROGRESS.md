@@ -1,6 +1,14 @@
 # Dev Rig progress
 
-## Current update — one package
+## Current update — DevRig wrapper, tools page and global triggers
+
+`DevRig` wraps the app, opens a page of built-in and custom tools, and is dropped from
+builds without `DEV_RIG=true`. Two-finger long press and rapid taps open it. Shake was
+left out because its native code can't be tree-shaken.
+
+Still to do: hands-on testing on an iPhone and an Android phone.
+
+## One package
 
 The four packages were merged into `flutter_dev_rig`, at the root of this repository.
 The showcase moved from `example/showcase` to `example`. Sections below describe the

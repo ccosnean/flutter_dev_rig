@@ -1,10 +1,11 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:dev_rig_showcase/main.dart';
+import 'package:dev_rig_showcase/showcase.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_dev_rig/flutter_dev_rig.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Explicit documentation capture tool, outside the default test suite.
@@ -94,5 +95,38 @@ void main() {
     await tester.tap(find.text('Expand all'));
     await tester.pumpAndSettle();
     await capture('inspector-mobile-detail');
+
+    // Needs --dart-define=DEV_RIG=true.
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key,
+        child: DevRig(
+          tools: () => [
+            NetworkTool(),
+            DevRigTool(
+              title: 'Clear cache',
+              icon: Icons.delete_outline,
+              onTap: (_) {},
+            ),
+            DevRigTool(
+              title: 'Feature flags',
+              icon: Icons.flag_outlined,
+              onTap: (_) {},
+            ),
+            DevRigTool(
+              title: 'Switch user',
+              icon: Icons.people_outline,
+              onTap: (_) {},
+            ),
+          ],
+          child: const SizedBox(),
+        ),
+      ),
+    );
+    DevRig.open();
+    await tester.pumpAndSettle();
+    await capture('tools-page');
   });
 }

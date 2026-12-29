@@ -1,4 +1,4 @@
-import 'package:dev_rig_showcase/main.dart';
+import 'package:dev_rig_showcase/showcase.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 

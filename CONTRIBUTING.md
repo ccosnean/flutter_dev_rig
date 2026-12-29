@@ -5,7 +5,7 @@ boundaries.
 
 Keep `lib/src/core` independent of Flutter and Dio, and keep Dio inside `lib/src/dio`.
 Run `bash tools/check.sh`: format check, layer guard, static analysis, unit and widget
-tests, and web compilation. Commit both lockfiles, not caches or build output.
+tests, and release web builds with Dev Rig off and on. Commit both lockfiles, not caches or build output.
 
 New tools go in their own folder under `lib/src` and are exported from
 `lib/flutter_dev_rig.dart`; list the folder in `tools/check_boundaries.dart`. Tools must
@@ -23,11 +23,11 @@ Documentation screenshots can be regenerated from the actual showcase with:
 
 ```sh
 cd example
-DEV_RIG_FLUTTER_ROOT=/path/to/flutter flutter test tool/capture_screenshots_test.dart
+DEV_RIG_FLUTTER_ROOT=/path/to/flutter flutter test --dart-define=DEV_RIG=true tool/capture_screenshots_test.dart
 ```
 
 This explicit renderer tool is outside the default suite. It uses SDK Roboto fonts
-and the locally installed Menlo font when available, writes five PNGs to docs/images,
+and the locally installed Menlo font when available, writes six PNGs to docs/images,
 and does not pretend to be a manual browser/device check. Review the images before
 committing them. Record any unrun native/browser checks in PROGRESS.md.
 

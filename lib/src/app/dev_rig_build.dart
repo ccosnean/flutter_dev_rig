@@ -1,14 +1,7 @@
-import 'package:flutter/foundation.dart';
-
-/// Whether Dev Rig belongs in this build.
+/// Whether Dev Rig is part of this build. Off unless the app is built or run
+/// with `--dart-define=DEV_RIG=true`, in debug as well as release.
 ///
-/// On in debug and profile builds, off in release builds. Override it with
-/// `--dart-define=DEV_RIG=true` or `--dart-define=DEV_RIG=false`.
-///
-/// This must stay a compile-time constant. Guard Dev Rig code with
-/// `if (devRigEnabled) { … }` or `devRigEnabled ? … : …`, so the compiler can
-/// drop it from builds where it's false.
-const bool devRigEnabled = bool.fromEnvironment(
-  'DEV_RIG',
-  defaultValue: !kReleaseMode,
-);
+/// `DevRig` checks this for you. Use it only to guard code of your own that
+/// should exist when Dev Rig does. It must stay a compile-time constant, so the
+/// compiler can drop everything behind it.
+const bool devRigEnabled = bool.fromEnvironment('DEV_RIG');
