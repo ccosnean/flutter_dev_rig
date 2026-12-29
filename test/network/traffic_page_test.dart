@@ -226,6 +226,34 @@ void main() {
     expect(find.text('Search'), findsOneWidget);
   });
 
+  testWidgets('search is ready to type in', (tester) async {
+    Future<void> shortcut() async {
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+    }
+
+    add('/apples');
+    add('/pears');
+    await open(tester);
+    await tap(tester, find.byTooltip('Search'));
+    // Unlike the tester's enterText, these don't focus the field.
+    expect(tester.testTextInput.isVisible, isTrue);
+    tester.testTextInput.enterText('apples');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('/pears'), findsNothing);
+
+    await shortcut();
+    expect(tester.testTextInput.isVisible, isTrue);
+    await tap(tester, find.byTooltip('Clear search'));
+    expect(find.text('/pears'), findsOneWidget);
+    await shortcut();
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
+
   testWidgets('resetting filters empties the open search field', (
     tester,
   ) async {

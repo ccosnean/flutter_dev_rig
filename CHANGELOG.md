@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Search** and **Find** open the keyboard right away. They needed a second tap.
+- Ctrl/Cmd+F puts the cursor in the field, also when a line is selected, and keeps
+  working after a search is closed.
+
 ## 0.1.0-dev.2
 
 **Breaking**

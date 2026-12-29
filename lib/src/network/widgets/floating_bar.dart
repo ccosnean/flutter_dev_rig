@@ -385,6 +385,14 @@ class _SearchBarState extends State<_SearchBar> {
   Timer? _debounce;
 
   @override
+  void initState() {
+    super.initState();
+    // Autofocus would do nothing once the page has the focus. Coming back from a
+    // selection shouldn't raise the keyboard.
+    if (widget.json.query.isEmpty) _focus.requestFocus();
+  }
+
+  @override
   void dispose() {
     _debounce?.cancel();
     _text.dispose();
@@ -414,8 +422,6 @@ class _SearchBarState extends State<_SearchBar> {
               child: TextField(
                 controller: _text,
                 focusNode: _focus,
-                // Coming back from a selection shouldn't raise the keyboard.
-                autofocus: json.query.isEmpty,
                 autocorrect: false,
                 textInputAction: TextInputAction.search,
                 onChanged: _changed,

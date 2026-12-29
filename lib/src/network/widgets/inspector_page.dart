@@ -299,6 +299,8 @@ class _InspectorPageState extends State<InspectorPage>
     final json = widget.json;
     if (json?.tree == null) return KeyEventResult.ignored;
     if (key == LogicalKeyboardKey.keyF && command) {
+      // The bar shows a selection before the search.
+      selection?.clear();
       json!.openSearch();
       return KeyEventResult.handled;
     }

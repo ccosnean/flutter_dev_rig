@@ -163,7 +163,10 @@ class _SearchBarState extends State<_SearchBar> {
   @override
   void initState() {
     super.initState();
-    _focus.addListener(_onFocusChanged);
+    // Autofocus would do nothing, because the page already has the focus.
+    _focus
+      ..addListener(_onFocusChanged)
+      ..requestFocus();
     _traffic.addListener(_onTraffic);
   }
 
@@ -189,6 +192,10 @@ class _SearchBarState extends State<_SearchBar> {
     _traffic.barMode = TrafficBarMode.idle;
   }
 
+  /// Returns the focus to the page, which has the keyboard shortcuts.
+  void _close() =>
+      _focus.unfocus(disposition: UnfocusDisposition.previouslyFocusedChild);
+
   void _search() {
     _debounce?.cancel();
     final term = _text.text.trim();
@@ -210,9 +217,9 @@ class _SearchBarState extends State<_SearchBar> {
               child: TextField(
                 controller: _text,
                 focusNode: _focus,
-                autofocus: true,
                 autocorrect: false,
                 textInputAction: TextInputAction.search,
+                onEditingComplete: _close,
                 onChanged: (_) {
                   _debounce?.cancel();
                   _debounce = Timer(const Duration(milliseconds: 150), _search);
@@ -240,7 +247,7 @@ class _SearchBarState extends State<_SearchBar> {
               constraints: barIconConstraints,
               onPressed: () {
                 _text.clear();
-                _focus.unfocus();
+                _close();
               },
               icon: const Icon(Icons.close, size: 20),
             ),

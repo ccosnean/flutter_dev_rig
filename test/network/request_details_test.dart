@@ -102,6 +102,29 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  testWidgets('Find is ready to type in after a line was selected', (
+    tester,
+  ) async {
+    await open(tester);
+    await tap(tester, line('item-3'));
+    await tap(tester, find.byTooltip('Clear selection'));
+    await tap(tester, find.text('Find').hitTestable());
+    // Unlike the tester's enterText, these don't focus the field.
+    expect(tester.testTextInput.isVisible, isTrue);
+    tester.testTextInput.enterText('item-7');
+    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pumpAndSettle();
+    expect(find.text('1/1'), findsOneWidget);
+    await tap(tester, find.byTooltip('Close search'));
+
+    await tap(tester, line('item-7'));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+  });
+
   testWidgets('scrolling leaves only the tabs, with a way back', (
     tester,
   ) async {
