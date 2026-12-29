@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 The first stable version. The code is the same as in 0.1.0-dev.3.
 
