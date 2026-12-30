@@ -1,6 +1,6 @@
 name: flutter_dev_rig
 description: In-app developer tools for Flutter that stay out of production builds. Inspect Dio requests, decode tokens and headers, and see exactly which build is installed.
-version: 0.1.0
+version: 0.2.0
 homepage: https://anotherit.company
 repository: https://github.com/ccosnean/flutter_dev_rig
 issue_tracker: https://github.com/ccosnean/flutter_dev_rig/issues

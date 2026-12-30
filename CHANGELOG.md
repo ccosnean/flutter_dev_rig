@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - **Mock responses:** open a request, tap **Mock**, and the next request to that endpoint,
   or every one, gets the status, headers and body you choose. Nothing is sent to the server.
