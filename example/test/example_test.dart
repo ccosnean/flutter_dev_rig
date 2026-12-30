@@ -11,6 +11,8 @@ void main() {
       for (var i = 0; i < 5; i++) {
         await tester.tapAt(const Offset(60, 500));
       }
+      // The first frame starts the animation of the sheet.
+      await tester.pump();
       await tester.pump(const Duration(seconds: 1));
     }
 
