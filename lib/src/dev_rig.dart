@@ -5,6 +5,8 @@ import 'app/dev_rig_build.dart';
 import 'app/dev_rig_host.dart';
 import 'app/dev_rig_tool.dart';
 import 'app/global_trigger.dart';
+import 'app/mock_storage_io.dart'
+    if (dart.library.js_interop) 'app/mock_storage_web.dart';
 import 'build_info_tool.dart';
 import 'core/core.dart';
 import 'dio/dev_rig_dio_interceptor.dart';
@@ -25,7 +27,7 @@ class DevRig extends StatelessWidget {
   // The defaults are applied in build, behind the flag. As default parameter
   // values, native builds would keep the Flutter widgets that they use.
 
-  /// Returns the buttons on the Dev Rig page, [defaultTools] if null. It's a
+  /// Returns the list of tools, [defaultTools] if null. It's a
   /// function so the compiler can drop your own tools from production too.
   final List<DevRigTool> Function()? tools;
 
@@ -59,21 +61,52 @@ class DevRig extends StatelessWidget {
 
   /// Replaces the default session, for example to change what is redacted.
   /// Call it before [attachDio].
-  static void useSession(NetworkSession Function() create) {
-    if (devRigEnabled) _useSession(create);
+  ///
+  /// Mocks are saved on the device, with the response data in them. Set
+  /// [keepMocks] to false to delete saved ones and only keep them in memory.
+  static void useSession(
+    NetworkSession Function() create, {
+    bool keepMocks = true,
+  }) {
+    if (devRigEnabled) _useSession(create, keepMocks);
   }
 
-  static void _useSession(NetworkSession Function() create) {
+  static void _useSession(NetworkSession Function() create, bool keepMocks) {
     if (_session != null) {
       throw StateError('Call DevRig.useSession before DevRig.attachDio.');
     }
-    _session = create();
+    _session = _withMocks(create(), keep: keepMocks);
+  }
+
+  static NetworkSession _withMocks(
+    NetworkSession session, {
+    required bool keep,
+  }) {
+    final storage = deviceMockStorage();
+    if (storage == null) return session;
+    if (keep) {
+      session.mocks.keepIn(storage);
+      final count = session.mocks.enabledCount;
+      // Otherwise it's easy to forget why the server isn't asked.
+      if (count > 0) {
+        debugPrint(
+          'Dev Rig: $count ${count == 1 ? 'mock is' : 'mocks are'} on.',
+        );
+      }
+    } else {
+      try {
+        storage.write(null);
+      } on Object {
+        // There is nothing saved, or no access to it.
+      }
+    }
+    return session;
   }
 
   /// The captured requests. Use it only inside tools: referring to it elsewhere
   /// keeps its code in production builds.
   static NetworkSession get session =>
-      _session ??= NetworkSession(captureEnabled: true);
+      _session ??= _withMocks(NetworkSession(captureEnabled: true), keep: true);
   static NetworkSession? _session;
 
   /// Opens Dev Rig from your own code.

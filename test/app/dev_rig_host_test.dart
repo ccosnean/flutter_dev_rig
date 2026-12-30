@@ -266,6 +266,148 @@ void main() {
     expect(find.text('second'), findsNothing);
   }, variant: TargetPlatformVariant.mobile());
 
+  group('the sheet', () {
+    late int appTaps;
+    final page = find.text('tool page');
+    // The handle is at the top of the sheet, below the app.
+    const handle = Offset(400, 18);
+
+    Future<void> open(WidgetTester tester) async {
+      DevRigHost.current!.open();
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> show(WidgetTester tester) async {
+      appTaps = 0;
+      await tester.pumpWidget(
+        _rig(
+          home: GestureDetector(
+            onTap: () => appTaps++,
+            child: const ColoredBox(color: Colors.white),
+          ),
+          tools: () => [
+            DevRigTool.page(
+              title: 'Page',
+              icon: Icons.pages,
+              builder: (context) => Scaffold(
+                body: ListView(
+                  children: [
+                    TextButton(
+                      onPressed: () => showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (_) => const SizedBox.expand(),
+                      ),
+                      child: const Text('tool page'),
+                    ),
+                    const SizedBox(height: 3000),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+      await open(tester);
+    }
+
+    testWidgets('follows the finger, and closes after a long drag', (
+      tester,
+    ) async {
+      await show(tester);
+      final before = tester.getTopLeft(find.text('Page'));
+      final finger = await tester.startGesture(handle);
+      await finger.moveBy(const Offset(0, 30));
+      await finger.moveBy(const Offset(0, 100));
+      await tester.pump();
+      expect(
+        tester.getTopLeft(find.text('Page')).dy - before.dy,
+        moreOrLessEquals(130, epsilon: 21),
+      );
+      expect(_isOpen, isTrue);
+      await finger.moveBy(const Offset(0, 150));
+      // Resting first, so this isn't a fling.
+      await tester.pump(const Duration(seconds: 1));
+      await finger.up();
+      expect(_isOpen, isFalse);
+      // The app reacts while the sheet still moves away.
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Page'), findsOneWidget);
+      await tester.tapAt(const Offset(400, 500));
+      expect(appTaps, 1);
+      await tester.pumpAndSettle();
+      expect(find.text('Page'), findsNothing);
+      await open(tester);
+      expect(find.text('Page').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('comes back after a short drag', (tester) async {
+      await show(tester);
+      final before = tester.getTopLeft(find.text('Page'));
+      await tester.timedDragFrom(
+        handle,
+        const Offset(0, 100),
+        const Duration(seconds: 1),
+      );
+      await tester.pumpAndSettle();
+      expect(_isOpen, isTrue);
+      expect(tester.getTopLeft(find.text('Page')), before);
+    });
+
+    testWidgets('closes with a flick from the title of any page', (
+      tester,
+    ) async {
+      await show(tester);
+      await tester.tap(find.text('Page'));
+      await tester.pumpAndSettle();
+      // Further down the page scrolls.
+      await tester.flingFrom(const Offset(400, 300), const Offset(0, 80), 1000);
+      await tester.pumpAndSettle();
+      expect(_isOpen, isTrue);
+      await tester.fling(page, const Offset(0, 80), 1000);
+      await tester.pumpAndSettle();
+      expect(_isOpen, isFalse);
+    });
+
+    testWidgets('leaves drags to a sheet in front of it', (tester) async {
+      await show(tester);
+      await tester.tap(find.text('Page'));
+      await tester.pumpAndSettle();
+      // The title bar can be tapped too.
+      await tester.tap(page);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+      await tester.flingFrom(const Offset(400, 50), const Offset(0, 200), 1000);
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(_isOpen, isTrue);
+    });
+
+    testWidgets('closes with a tap on the app above it', (tester) async {
+      await show(tester);
+      await tester.tapAt(const Offset(400, 4));
+      await tester.pumpAndSettle();
+      expect(_isOpen, isFalse);
+      expect(appTaps, 0);
+    });
+
+    testWidgets('can be opened again while it closes', (tester) async {
+      await show(tester);
+      DevRigHost.current!.close();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      await open(tester);
+      expect(find.text('Page').hitTestable(), findsOneWidget);
+    });
+  });
+
+  testWidgets('the list ends with the version of Dev Rig', (tester) async {
+    await tester.pumpWidget(_rig());
+    DevRigHost.current!.open();
+    await tester.pumpAndSettle();
+    expect(find.text('Dev Rig $devRigVersion'), findsOneWidget);
+  });
+
   testWidgets('does not change the app title or browser URL', (tester) async {
     final calls = <String>[];
     void record(MethodChannel channel) => tester.binding.defaultBinaryMessenger

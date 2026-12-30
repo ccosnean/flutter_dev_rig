@@ -19,6 +19,8 @@ screenshots:
     path: screenshots/filters.png
   - description: Unix timestamps and other dates are read in local time.
     path: screenshots/dates.png
+  - description: Mock a response to see how the app handles it.
+    path: screenshots/mock.png
   - description: Underlined header values can be decoded.
     path: screenshots/headers.png
   - description: JWTs are decoded on the device, with their expiry.

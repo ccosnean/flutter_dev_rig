@@ -7,8 +7,8 @@ import 'plain_text_body.dart';
 
 /// Fully expanded pretty JSON with search and multi-line selection.
 ///
-/// Tap lines to select them, or hold and drag over a range. Tapping an object
-/// or array selects everything in it.
+/// Tap a line to select it, which for an object or array is everything in it.
+/// Hold one to select several, by dragging or with more taps.
 class JsonExplorer extends StatefulWidget {
   const JsonExplorer({required this.text, this.redactionPolicy, super.key});
 

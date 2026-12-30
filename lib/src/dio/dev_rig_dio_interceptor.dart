@@ -1,10 +1,15 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_dev_rig/src/core/core.dart';
 
-/// Observes Dio without changing requests, responses, errors, or user metadata.
+/// Observes Dio without changing requests, responses, errors, or user metadata,
+/// and answers requests that have a mock in [NetworkSession.mocks].
+///
 /// Append after request-mutating interceptors to observe their final metadata.
+/// Interceptors after this one don't see the request when a mock answers it.
 /// Redirect hops and interceptors that short-circuit later hooks are not visible.
 final class DevRigDioInterceptor extends Interceptor {
   DevRigDioInterceptor({required this.session});
@@ -18,25 +23,62 @@ final class DevRigDioInterceptor extends Interceptor {
 
   @override
   void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    ResponseMock? mock;
     try {
+      final safe = session.sanitizer;
+      final canMock = session.mocks.enabledCount > 0;
+      final body = options.data == null || !canMock && !session.captureEnabled
+          ? null
+          : _body(options.data, options.contentType);
+      if (canMock) {
+        // Mocks are made from captured requests, which are sanitized.
+        mock = session.mocks.take(
+          options.method,
+          safe.uri(options.uri),
+          body: body?.text,
+        );
+      }
       if (session.captureEnabled) {
-        final safe = session.sanitizer;
         _ids[options] = session.startRequest(
           RequestSnapshot(
             method: options.method,
             uri: safe.uri(options.uri),
             headers: safe.headers(options.headers),
-            body: options.data == null
-                ? null
-                : _body(options.data, options.contentType),
+            body: body,
           ),
           captureSource: 'dio',
+          origin: mock == null ? OutcomeOrigin.network : OutcomeOrigin.mock,
         );
       }
     } on Object {
       _observerErrorCount++;
     }
-    handler.next(options);
+    if (mock == null) {
+      handler.next(options);
+    } else {
+      unawaited(_answer(options, mock, handler));
+    }
+  }
+
+  /// Lets another Dio handle the response, so that decoding, response types and
+  /// status validation are the same as for a real one. The interceptors of the
+  /// app then get the result.
+  Future<void> _answer(
+    RequestOptions options,
+    ResponseMock mock,
+    RequestInterceptorHandler handler,
+  ) async {
+    final dio = Dio()..httpClientAdapter = _MockAdapter(mock);
+    try {
+      final response = await dio.fetch<dynamic>(options);
+      // Dio does this only if it knows the type the app asked for.
+      if (response.data == '' && options.responseType == ResponseType.json) {
+        response.data = null;
+      }
+      handler.resolve(response, true);
+    } on DioException catch (error) {
+      handler.reject(error, true);
+    }
   }
 
   BodyPreview _body(Object? value, String? contentType, {int? size}) {
@@ -143,4 +185,33 @@ final class DevRigDioInterceptor extends Interceptor {
     }
     handler.next(err);
   }
+}
+
+class _MockAdapter implements HttpClientAdapter {
+  _MockAdapter(this.mock);
+
+  final ResponseMock mock;
+
+  @override
+  Future<ResponseBody> fetch(
+    RequestOptions options,
+    Stream<Uint8List>? requestStream,
+    Future<void>? cancelFuture,
+  ) async {
+    // Reports the progress of uploads.
+    await requestStream?.drain<void>();
+    final body = utf8.encode(mock.body);
+    return ResponseBody.fromBytes(
+      body,
+      mock.statusCode,
+      headers: {
+        for (final MapEntry(:key, :value) in mock.headers.entries)
+          key: [...value],
+        Headers.contentLengthHeader: ['${body.length}'],
+      },
+    );
+  }
+
+  @override
+  void close({bool force = false}) {}
 }

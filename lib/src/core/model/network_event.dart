@@ -4,8 +4,8 @@ enum TrafficProtocol { http }
 
 enum TrafficStatus { pending, succeeded, failed, cancelled }
 
-/// Only implemented origins are exposed. Future origins require schema review.
-enum OutcomeOrigin { network }
+/// Where an outcome came from: a server, or a mock that replaced it.
+enum OutcomeOrigin { network, mock }
 
 DateTime _utc(DateTime value) => value.toUtc();
 
@@ -146,6 +146,9 @@ final class CapturedOperation {
   final Duration? elapsed;
   final List<AttemptSnapshot> attempts;
   final String captureSource;
+
+  /// Whether a mock answered it, so that nothing was sent.
+  bool get isMocked => attempts.last.origin == OutcomeOrigin.mock;
 
   Map<String, Object?> toJson() => {
     'operationId': id,

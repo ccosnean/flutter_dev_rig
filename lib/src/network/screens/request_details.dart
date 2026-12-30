@@ -11,13 +11,14 @@ import '../widgets/inspector_page.dart';
 
 /// One request, in a desktop pane or as a page of its own.
 ///
-/// The summary scrolls away and the tabs stay. Swipe to change tabs, and tap
-/// rows to select them.
+/// The summary scrolls away and the tabs stay. Swipe to change tabs, tap a
+/// row to select it, and hold one to select several.
 class NetworkRequestDetails extends StatelessWidget {
   const NetworkRequestDetails({
     required this.record,
     this.redactionPolicy,
     this.onBack,
+    this.onMock,
     super.key,
   });
 
@@ -27,12 +28,20 @@ class NetworkRequestDetails extends StatelessWidget {
   /// Shows a back button when this fills a page without an app bar.
   final VoidCallback? onBack;
 
+  /// Shows a button for answering the endpoint with a mock.
+  final VoidCallback? onMock;
+
   @override
   Widget build(BuildContext context) => CollapsingPages(
     labels: const ['Overview', 'Request', 'Response', 'Timing'],
     initialPage: 2,
     onBack: onBack,
-    header: _Summary(record: record, policy: redactionPolicy, onBack: onBack),
+    header: _Summary(
+      record: record,
+      policy: redactionPolicy,
+      onBack: onBack,
+      onMock: onMock,
+    ),
     pageBuilder: (context, index, page) => switch (index) {
       0 => _FieldsPage(
         page: page,
@@ -105,11 +114,12 @@ class NetworkRequestDetails extends StatelessWidget {
 }
 
 class _Summary extends StatelessWidget {
-  const _Summary({required this.record, this.policy, this.onBack});
+  const _Summary({required this.record, this.policy, this.onBack, this.onMock});
 
   final CapturedOperation record;
   final RedactionPolicy? policy;
   final VoidCallback? onBack;
+  final VoidCallback? onMock;
 
   @override
   Widget build(BuildContext context) {
@@ -146,6 +156,7 @@ class _Summary extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onMock case final onMock?) _MockButton(onMock),
               PopupMenuButton<String>(
                 tooltip: 'Copy request',
                 icon: const Icon(Icons.more_horiz),
@@ -203,6 +214,30 @@ class _Summary extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+class _MockButton extends StatelessWidget {
+  const _MockButton(this.onTap);
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    const icon = Icon(Icons.alt_route, size: 20);
+    const tooltip = 'Mock the response';
+    // In large text the label would push the status to another line.
+    return MediaQuery.textScalerOf(context).scale(1) > 1.3
+        ? IconButton(tooltip: tooltip, onPressed: onTap, icon: icon)
+        : Tooltip(
+            message: tooltip,
+            child: TextButton.icon(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: onTap,
+              icon: icon,
+              label: const Text('Mock'),
+            ),
+          );
   }
 }
 

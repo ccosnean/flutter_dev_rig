@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 
 import '../capture/capture_sanitizer.dart';
+import '../mock/response_mock.dart';
 import '../model/body_preview.dart';
 import '../model/network_event.dart';
 import '../model/network_recording.dart';
@@ -78,6 +79,10 @@ final class NetworkSession implements NetworkSessionView {
   late final NetworkSessionInfo info;
   final SessionLimits limits;
   late final CaptureSanitizer sanitizer;
+
+  /// Responses to give instead of sending requests. Clearing the records keeps
+  /// them, and changes to them are part of [changes].
+  late final mocks = ResponseMocks(onChanged: _notify);
   final DateTime Function() _clock;
   final _entries = <String, _StoredOperation>{};
   final _changes = StreamController<void>.broadcast();
@@ -108,6 +113,7 @@ final class NetworkSession implements NetworkSessionView {
   String? startRequest(
     RequestSnapshot request, {
     String captureSource = 'manual',
+    OutcomeOrigin origin = OutcomeOrigin.network,
   }) {
     if (!captureEnabled) return null;
     final sequence = ++_sequence;
@@ -125,6 +131,7 @@ final class NetworkSession implements NetworkSessionView {
           id: '$id/attempt-1',
           operationId: id,
           startedAtUtc: startedAt,
+          origin: origin,
         ),
       ],
       captureSource: sanitizer.text(captureSource),
@@ -183,6 +190,7 @@ final class NetworkSession implements NetworkSessionView {
           operationId: id,
           startedAtUtc: old.startedAtUtc,
           elapsed: duration,
+          origin: old.attempts.single.origin,
           statusCode: response?.statusCode,
           failureCategory: failure?.category,
         ),
@@ -249,6 +257,7 @@ final class NetworkSession implements NetworkSessionView {
     _closed = true;
     _captureEnabled = false;
     _clearEntries();
+    mocks.close();
     unawaited(_changes.close());
   }
 

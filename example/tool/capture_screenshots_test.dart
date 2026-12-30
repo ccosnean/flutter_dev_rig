@@ -2,6 +2,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:dev_rig_showcase/demo_session.dart';
+import 'package:dev_rig_showcase/main.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -136,6 +138,10 @@ void main() {
     await capture('inspector-mobile-selection');
 
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    // Room for a status bar, where the app is visible behind Dev Rig.
+    tester.view.padding = const FakeViewPadding(top: 54);
+    addTearDown(tester.view.resetPadding);
+    WidgetsApp.debugAllowBannerOverride = false;
     addTearDown(tester.platformDispatcher.clearAllTestValues);
     await tester.pumpWidget(
       RepaintBoundary(
@@ -160,13 +166,14 @@ void main() {
               onTap: (_) {},
             ),
           ],
-          child: const SizedBox(),
+          child: ExampleApp(dio: Dio()),
         ),
       ),
     );
     DevRig.open();
     await tester.pumpAndSettle();
     await capture('tools-page');
+    WidgetsApp.debugAllowBannerOverride = true;
     debugDisableShadows = true;
   });
 }

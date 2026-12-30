@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../analysis/analysis.dart';
+import '../widgets/choices.dart';
 import 'traffic_controller.dart';
 import 'traffic_labels.dart';
 
@@ -91,9 +92,9 @@ class _FilterSheet extends StatelessWidget {
               ),
             ],
           ),
-          _Section('Status', [
+          ChoiceSection('Status', [
             for (final status in StatusFilter.values)
-              _Choice(
+              ChoiceButton(
                 statusFilterLabel(status),
                 count: statuses[status] ?? 0,
                 selected: traffic.statuses.contains(status),
@@ -102,9 +103,9 @@ class _FilterSheet extends StatelessWidget {
           ]),
           // With a single value there is nothing to choose.
           if (methods.length > 1)
-            _Section('Method', [
+            ChoiceSection('Method', [
               for (final method in methods.keys.toList()..sort())
-                _Choice(
+                ChoiceButton(
                   method,
                   count: methods[method]!,
                   selected: traffic.methods.contains(method),
@@ -112,18 +113,18 @@ class _FilterSheet extends StatelessWidget {
                 ),
             ]),
           if (hosts.length > 1)
-            _Section('Host', [
+            ChoiceSection('Host', [
               for (final host in hosts.keys.toList()..sort())
-                _Choice(
+                ChoiceButton(
                   host,
                   count: hosts[host]!,
                   selected: traffic.hosts.contains(host),
                   onTap: () => traffic.toggleFilter(traffic.hosts, host),
                 ),
             ]),
-          _Section('Took at least', [
+          ChoiceSection('Took at least', [
             for (final duration in _durations)
-              _Choice(
+              ChoiceButton(
                 durationLabel(duration),
                 selected: traffic.slowerThan == duration,
                 onTap: () => traffic.updateFilters(
@@ -134,101 +135,6 @@ class _FilterSheet extends StatelessWidget {
               ),
           ]),
         ],
-      ),
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  const _Section(this.title, this.choices);
-
-  final String title;
-  final List<Widget> choices;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: theme.textTheme.labelMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: choices),
-        ],
-      ),
-    );
-  }
-}
-
-class _Choice extends StatelessWidget {
-  const _Choice(
-    this.label, {
-    required this.selected,
-    required this.onTap,
-    this.count,
-  });
-
-  final String label;
-
-  /// How many requests have this value.
-  final int? count;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final color = selected
-        ? scheme.onPrimaryContainer
-        : count == 0
-        ? scheme.onSurfaceVariant.withValues(alpha: .7)
-        : scheme.onSurface;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected ? scheme.primaryContainer : scheme.surfaceContainerHigh,
-        borderRadius: BorderRadius.circular(12),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44, minWidth: 52),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Flexible(
-                    child: Text(
-                      label,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.labelLarge?.copyWith(color: color),
-                    ),
-                  ),
-                  if (count case final count? when count > 0) ...[
-                    const SizedBox(width: 6),
-                    Text(
-                      '$count',
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: color.withValues(alpha: .65),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }

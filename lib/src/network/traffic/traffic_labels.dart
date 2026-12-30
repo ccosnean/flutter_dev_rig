@@ -13,7 +13,10 @@ String statusLabel(CapturedOperation record) =>
     ? 'Pending'
     : record.status == TrafficStatus.cancelled
     ? 'Cancelled'
-    : record.deliveredResponse?.statusCode.toString() ?? 'No response';
+    : switch (record.deliveredResponse?.statusCode) {
+        final code? => record.isMocked ? 'Mock $code' : '$code',
+        null => 'No response',
+      };
 Color statusColor(BuildContext context, CapturedOperation record) {
   if (record.status == TrafficStatus.failed ||
       (record.deliveredResponse?.statusCode ?? 0) >= 400) {

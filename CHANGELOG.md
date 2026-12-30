@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- **Mock responses:** open a request, tap **Mock**, and the next request to that endpoint,
+  or every one, gets the status, headers and body you choose. Nothing is sent to the server.
+  In code, use `NetworkSession.mocks` with `ResponseMock`. Mocks are saved on the device;
+  `DevRig.useSession(…, keepMocks: false)` turns that off.
+- **Edit in place:** values by type, blocks or several lines as colored JSON, and headers by
+  name and value or as text.
+- **Choose what a mock answers:** the same method, host and path, and if you want the same
+  query or request body.
+- **A sheet over your app:** Dev Rig leaves the app visible at the top, and closes when you drag
+  it down by the handle or the title. The tools are a list, with the version of Dev Rig below.
+- **Selecting rows:** a tap now replaces the selection instead of adding to it. Hold a row to
+  select several.
+- Exported recordings say `"origin": "mock"` for mocked requests. Earlier versions can't
+  read those recordings.
+
 ## 0.1.0
 
 The first stable version. The code is the same as in 0.1.0-dev.3.

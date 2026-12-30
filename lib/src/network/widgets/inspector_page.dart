@@ -8,6 +8,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../explorer/json_controller.dart';
+import '../explorer/json_edit.dart';
+import '../explorer/json_edit_card.dart';
 import '../explorer/json_lines.dart';
 import 'bar_parts.dart';
 import 'collapsing_pages.dart';
@@ -63,6 +65,11 @@ class _InspectorPageState extends State<InspectorPage>
   final _focus = FocusNode(debugLabel: 'Inspector page');
   ScrollController? _ownScroll;
   JsonLineLayout? _layout;
+
+  /// The lines above and below the part that is being edited.
+  (JsonLineLayout, JsonLineLayout)? _aroundEdit;
+  JsonEdit? _edit;
+  final _editCard = GlobalKey();
   late final Ticker _ticker;
   var _lastTick = Duration.zero;
   Offset? _dragPosition;
@@ -184,19 +191,41 @@ class _InspectorPageState extends State<InspectorPage>
     final json = widget.json!;
     _focus.requestFocus();
     final keyboard = HardwareKeyboard.instance;
-    // With a mouse a click replaces the selection, as on the desktop.
-    final mouse = device == PointerDeviceKind.mouse;
-    if (mouse && keyboard.isShiftPressed) {
+    if (device == PointerDeviceKind.mouse && keyboard.isShiftPressed) {
       json
         ..selectTo(line)
         ..endRange();
     } else {
       json.select(
         json.lines[line],
-        add: !mouse || keyboard.isControlPressed || keyboard.isMetaPressed,
+        add:
+            json.isSelecting ||
+            keyboard.isControlPressed ||
+            keyboard.isMetaPressed,
       );
     }
     _keepClear(row);
+  }
+
+  void _onHoldLine(int line) => widget.json!
+    ..startRange(line, add: true)
+    ..endRange();
+
+  /// Shows the start of a part that is now edited, if it was scrolled away.
+  void _revealEdit() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final card = _editCard.currentContext;
+      if (!mounted || card == null) return;
+      final box = card.findRenderObject()! as RenderBox;
+      final top = box.localToGlobal(Offset.zero, ancestor: _viewBox).dy;
+      if (top < _pinned) {
+        final position = _scroll.position;
+        position.jumpTo(
+          math.max(position.minScrollExtent, position.pixels + top - _pinned),
+        );
+      }
+      _keepClear(card);
+    });
   }
 
   int? _lineAt(Offset globalPosition, {bool nearest = false}) {
@@ -285,7 +314,7 @@ class _InspectorPageState extends State<InspectorPage>
     if (key == LogicalKeyboardKey.keyC && command && selection != null) {
       unawaited(
         _bar.currentState!.copy(
-          selection.actions.first.text!(),
+          selection.actions.map((action) => action.text).nonNulls.first(),
           'Copied',
           clear: false,
         ),
@@ -295,6 +324,9 @@ class _InspectorPageState extends State<InspectorPage>
     if (key == LogicalKeyboardKey.escape && selection != null) {
       selection.clear();
       return KeyEventResult.handled;
+    }
+    if (_selections.any((selection) => selection.edit != null)) {
+      return KeyEventResult.ignored;
     }
     final json = widget.json;
     if (json?.tree == null) return KeyEventResult.ignored;
@@ -307,6 +339,8 @@ class _InspectorPageState extends State<InspectorPage>
     if (command) return KeyEventResult.ignored;
     final single = json!.singleNode;
     final handled = switch (key) {
+      LogicalKeyboardKey.enter when json.onEdited != null && !json.isEmpty =>
+        _startEdit(json),
       LogicalKeyboardKey.arrowDown => json.move(
         1,
         extend: keyboard.isShiftPressed,
@@ -320,6 +354,11 @@ class _InspectorPageState extends State<InspectorPage>
       _ => false,
     };
     return handled ? KeyEventResult.handled : KeyEventResult.ignored;
+  }
+
+  bool _startEdit(JsonController json) {
+    json.startEdit();
+    return true;
   }
 
   bool _open(JsonController json, int node) {
@@ -374,6 +413,9 @@ class _InspectorPageState extends State<InspectorPage>
   Widget _buildScrollView(BuildContext context, double width) {
     final json = widget.json;
     final hasLines = json?.tree != null;
+    final isEditing = json?.edit != null;
+    // Only one change at a time.
+    final isFieldEdited = widget.fields?.edit != null;
     final slivers = CustomScrollView(
       controller: _scroll,
       slivers: [
@@ -381,12 +423,25 @@ class _InspectorPageState extends State<InspectorPage>
         if (widget.title case final title?)
           PinnedHeaderSliver(child: PinnedTitleBar(title, scroll: _scroll)),
         ...?widget.content?.call(_keepClear),
-        if (hasLines)
-          SliverJsonLines(
-            key: _linesKey,
-            controller: json!,
-            layout: _layoutFor(json, width, MediaQuery.textScalerOf(context)),
-            onTap: _onTapLine,
+        if (isEditing)
+          ..._buildEdit(context, json!, width)
+        else if (hasLines)
+          SliverIgnorePointer(
+            ignoring: isFieldEdited,
+            sliver: SliverOpacity(
+              opacity: isFieldEdited ? .5 : 1,
+              sliver: SliverJsonLines(
+                key: _linesKey,
+                controller: json!,
+                layout: _layoutFor(
+                  json,
+                  width,
+                  MediaQuery.textScalerOf(context),
+                ),
+                onTap: _onTapLine,
+                onHold: _onHoldLine,
+              ),
+            ),
           ),
         SliverPageEnd(
           minimum: floatingBarSpace(context),
@@ -399,14 +454,63 @@ class _InspectorPageState extends State<InspectorPage>
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
       child: Scrollbar(controller: _scroll, interactive: true, child: slivers),
     );
+    final canDrag = hasLines && !isEditing && !isFieldEdited;
     // Always here, as adding it later would rebuild the scroll view.
     return GestureDetector(
-      onLongPressStart: hasLines ? _startDrag : null,
-      onLongPressMoveUpdate: hasLines ? _moveDrag : null,
-      onLongPressUp: hasLines ? _endDrag : null,
-      onLongPressCancel: hasLines ? _endDrag : null,
+      onLongPressStart: canDrag ? _startDrag : null,
+      onLongPressMoveUpdate: canDrag ? _moveDrag : null,
+      onLongPressUp: canDrag ? _endDrag : null,
+      onLongPressCancel: canDrag ? _endDrag : null,
       child: view,
     );
+  }
+
+  /// The edited part in place of its lines. The others can only be read.
+  List<Widget> _buildEdit(
+    BuildContext context,
+    JsonController json,
+    double width,
+  ) {
+    final edit = json.edit!;
+    final before = _layout;
+    final layout = _layoutFor(json, width, MediaQuery.textScalerOf(context));
+    final isNew = !identical(edit, _edit);
+    if (isNew || !identical(before, layout)) {
+      final (first, last) = json.editedLines;
+      _aroundEdit = (
+        JsonLineLayout.part(layout, 0, first),
+        JsonLineLayout.part(layout, last + 1, layout.lines.length),
+      );
+    }
+    if (isNew) {
+      _edit = edit;
+      _revealEdit();
+    }
+    final (above, below) = _aroundEdit!;
+    Widget lines(JsonLineLayout layout) => SliverIgnorePointer(
+      sliver: SliverOpacity(
+        opacity: .5,
+        sliver: SliverJsonLines(
+          controller: json,
+          layout: layout,
+          onTap: (_, _, _) {},
+          onHold: (_) {},
+        ),
+      ),
+    );
+    return [
+      lines(above),
+      SliverToBoxAdapter(
+        child: JsonEditCard(
+          edit,
+          key: _editCard,
+          pinnedAbove: _pinned,
+          onApply: json.applyEdit,
+          onCancel: json.cancelEdit,
+        ),
+      ),
+      lines(below),
+    ];
   }
 
   JsonLineLayout _layoutFor(

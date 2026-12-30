@@ -1,6 +1,25 @@
 # Dev Rig progress
 
-## Current update — build info, a demo session and header decoders
+## Current update — mocked responses
+
+Requests can be answered with a mock instead of being sent. It starts from a captured request,
+covers its endpoint, and works once or until it's switched off. See
+[the architecture notes](architecture.md) for how it goes through Dio.
+
+The first editor had the whole body in one text field. On a real body of 4,347 lines that
+took seconds per key in a debug build, so the selected part is edited between its neighbors
+now. Mocks are saved on the device, and can ask for the same query or request body.
+
+Taps used to add to the selection, on touch screens only. Now a tap selects one row
+everywhere, and holding a row starts selecting several.
+
+Headers of a mock are rows as well, edited by name and value or as text.
+
+Dev Rig opens as a sheet that can be dragged down, and lists its tools instead of showing a grid.
+
+Mocks can't delay a response or simulate a lost connection yet.
+
+## Build info, a demo session and header decoders
 
 Headers and query parameters now go through the same recognizer as bodies, with decoders
 for credentials, cookies, challenges, traces, links, digests and more. One sheet shows

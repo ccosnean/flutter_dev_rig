@@ -40,8 +40,8 @@ through a sanitizer before displaying them independently.
 
 ## Defaults
 
-Recording is disabled until explicitly enabled. There is no disk persistence,
-background network traffic, hosted dashboard, credential upload or remote logging.
+Recording is disabled until explicitly enabled. Captured requests are not saved to disk;
+[mocks](#mocks) are. There is no background network traffic, hosted dashboard, credential upload or remote logging.
 The showcase alone enables its fixture/test session explicitly.
 
 Sensitive key matching removes punctuation and case distinctions. It covers
@@ -86,6 +86,25 @@ No user `extra` metadata is collected.
   cookies are redacted on capture, so they can only be decoded in full-content mode.
   JWT header/claims decoding is available for captured tokens; redacted markers
   cannot be decoded. JWE decryption and signature verification are not implemented.
+
+## Mocks
+
+A mock is made from a captured request, so it has what the policy kept. Redacted headers are
+left out of it, and redacted body values stay as markers until you replace them. What you type
+into a mock isn't redacted. A request that a mock answers isn't sent.
+
+`DevRig` saves mocks on the device, unencrypted, so that they work after a restart. That
+includes the headers and body of the response, and the query and body of the request if the
+mock asks for them. In full-content mode they have credentials in them.
+
+- On iOS and Android it's the file `dev_rig_mocks.json` in the app's private storage, in
+  `Library/Caches` or `no_backup`, which aren't backed up.
+- On desktops the file is in the user's cache folder.
+- Browsers use `localStorage`, which other scripts of the same origin can read.
+
+Deleting the last mock deletes the file. `DevRig.useSession(…, keepMocks: false)` deletes it
+too and saves nothing. A build without `DEV_RIG=true` never reads it, but doesn't delete it
+either. A session that you create yourself saves mocks only if you call `mocks.keepIn`.
 
 ## What this policy does not guarantee
 

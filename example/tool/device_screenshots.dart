@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// screen is worth a picture. `tools/take_screenshots.sh` takes them, and says so
 /// with a file, which a simulator can see.
 void main() {
+  // The app is visible behind Dev Rig.
+  WidgetsApp.debugAllowBannerOverride = false;
   example.main();
   unawaited(_walk(LiveWidgetController(WidgetsBinding.instance)));
 }
@@ -21,6 +23,11 @@ Future<void> _walk(LiveWidgetController app) async {
     // A new simulator can be slow at first.
     for (var i = 0; i < 50 && finder.hitTestable().evaluate().isEmpty; i++) {
       await settle(200);
+      final list = find.byType(CustomScrollView).hitTestable();
+      // By then it's further down the page.
+      if (i >= 10 && list.evaluate().isNotEmpty) {
+        await app.drag(list.last, const Offset(0, -100));
+      }
     }
     await app.tap(finder.hitTestable().last);
     await settle();
@@ -43,13 +50,17 @@ Future<void> _walk(LiveWidgetController app) async {
 
   Future<void> open(String path) async {
     final list = find.byType(CustomScrollView).hitTestable().last;
-    for (var i = 0; i < 20 && row(path).hitTestable().evaluate().isEmpty; i++) {
+    for (
+      var i = 0;
+      i < 20 && find.text(path).hitTestable().evaluate().isEmpty;
+      i++
+    ) {
       await app.drag(list, const Offset(0, -150));
       await settle(100);
     }
     await app.drag(list, const Offset(0, -150));
     await settle();
-    await tap(row(path));
+    await tap(find.text(path));
   }
 
   try {
@@ -66,13 +77,21 @@ Future<void> _walk(LiveWidgetController app) async {
     await picture('network');
     await tap(find.byTooltip('Filters'));
     await picture('filters');
-    await app.tapAt(const Offset(200, 80));
+    Navigator.of(app.element(find.text('Reset'))).pop();
     await settle();
 
     await open('/v1/products/sku_1042');
     await tap(row('"viewed_timestamp"'));
     await picture('dates');
     await tap(find.byTooltip('Clear selection'));
+    // The current tab scrolls to the top.
+    await tap(find.text('Response'));
+    await tap(find.byTooltip('Mock the response'));
+    await tap(find.text('Headers'));
+    await tap(row('content-type: '));
+    await picture('mock');
+    await tap(find.byTooltip('Clear selection'));
+    await tap(find.byTooltip('Back'));
     await tap(find.text('Request'));
     await tap(find.text('Headers'));
     await tap(row('authorization: '));

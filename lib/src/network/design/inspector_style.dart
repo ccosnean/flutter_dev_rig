@@ -10,6 +10,20 @@ const inspectorMono = TextStyle(
   letterSpacing: 0,
 );
 
+Color jsonKeyColor(ColorScheme scheme) => scheme.brightness == Brightness.dark
+    ? const Color(0xffa9c7ff)
+    : const Color(0xff3858a0);
+
+Color jsonValueColor(ColorScheme scheme, Object? value) {
+  final dark = scheme.brightness == Brightness.dark;
+  return switch (value) {
+    String() => dark ? Colors.greenAccent.shade100 : Colors.teal.shade800,
+    num() => dark ? Colors.orange.shade200 : Colors.deepOrange.shade800,
+    bool() => scheme.primary,
+    _ => scheme.onSurfaceVariant,
+  };
+}
+
 /// A dotted underline marks values that the actions can decode or explain.
 TextStyle recognizedStyle(Color color) => TextStyle(
   decoration: TextDecoration.underline,

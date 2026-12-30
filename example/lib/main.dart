@@ -120,7 +120,10 @@ class _ExamplePageState extends State<ExamplePage> {
           label: const Text('Send a request'),
         ),
         const SizedBox(height: 8),
-        Text(_result ?? 'A real one, to pub.dev.'),
+        Text(
+          _result ??
+              'A real one, to pub.dev. Mock it in Dev Rig, then send it again.',
+        ),
       ],
     ),
   );

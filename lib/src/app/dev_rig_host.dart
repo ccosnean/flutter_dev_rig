@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart' show DefaultCupertinoLocalizations;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'dev_rig_sheet.dart';
 import 'dev_rig_theme.dart';
 import 'dev_rig_tool.dart';
 import 'global_trigger.dart';
@@ -29,13 +32,18 @@ class DevRigHost extends StatefulWidget {
   State<DevRigHost> createState() => DevRigHostState();
 }
 
-class DevRigHostState extends State<DevRigHost> with WidgetsBindingObserver {
+class DevRigHostState extends State<DevRigHost>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final _app = GlobalKey();
   final _navigator = GlobalKey<NavigatorState>();
   final _heldRoutes = <ModalRoute<Object?>>[];
   final _hold = _HoldRoute();
+  late final AnimationController _position;
   late final List<GlobalTrigger> _triggers;
   var _isOpen = false;
+
+  /// Also true while the sheet moves away.
+  var _isVisible = false;
 
   bool get isOpen => _isOpen;
 
@@ -43,6 +51,7 @@ class DevRigHostState extends State<DevRigHost> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     DevRigHost._current = this;
+    _position = AnimationController(vsync: this);
     // Registered before the app's own observers, so back reaches Dev Rig first.
     WidgetsBinding.instance.addObserver(this);
     _triggers = widget.triggers();
@@ -59,6 +68,7 @@ class DevRigHostState extends State<DevRigHost> with WidgetsBindingObserver {
     _releaseAppRoutes();
     WidgetsBinding.instance.removeObserver(this);
     _hold.canPopNotifier.dispose();
+    _position.dispose();
     if (DevRigHost._current == this) DevRigHost._current = null;
     super.dispose();
   }
@@ -67,13 +77,33 @@ class DevRigHostState extends State<DevRigHost> with WidgetsBindingObserver {
     if (!mounted || _isOpen) return;
     _holdAppRoutes();
     SystemNavigator.setFrameworkHandlesBack(true);
-    setState(() => _isOpen = true);
+    setState(() => _isOpen = _isVisible = true);
+    _slideUp();
   }
+
+  void _slideUp() => unawaited(
+    _position.animateTo(
+      1,
+      duration: const Duration(milliseconds: 320),
+      curve: Curves.easeOutCubic,
+    ),
+  );
 
   void close() {
     if (!mounted || !_isOpen) return;
     _releaseAppRoutes();
+    // The app can be used right away.
     setState(() => _isOpen = false);
+    unawaited(
+      _position
+          .animateBack(
+            0,
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOut,
+          )
+          // Not called if it's opened again on the way.
+          .then((_) => setState(() => _isVisible = false)),
+    );
   }
 
   @override
@@ -124,7 +154,7 @@ class DevRigHostState extends State<DevRigHost> with WidgetsBindingObserver {
           child: KeyedSubtree(key: _app, child: widget.child),
         ),
       ),
-      if (_isOpen) _buildDevRig(context),
+      if (_isVisible) _buildDevRig(context),
     ],
   );
 
@@ -141,25 +171,47 @@ class DevRigHostState extends State<DevRigHost> with WidgetsBindingObserver {
       data: MediaQuery.platformBrightnessOf(context) == Brightness.dark
           ? DevRigTheme.dark()
           : DevRigTheme.light(),
-      child: Shortcuts(
-        shortcuts: WidgetsApp.defaultShortcuts,
-        child: DefaultTextEditingShortcuts(
-          child: Actions(
-            actions: WidgetsApp.defaultActions,
-            child: TapRegionSurface(
-              child: ScaffoldMessenger(
-                child: NotificationListener<NavigationNotification>(
-                  onNotification: (_) {
-                    SystemNavigator.setFrameworkHandlesBack(true);
-                    return true;
-                  },
-                  child: HeroControllerScope.none(
-                    child: Navigator(
-                      key: _navigator,
-                      onGenerateRoute: (_) => MaterialPageRoute<void>(
-                        builder: (_) =>
-                            ToolsPage(tools: widget.tools(), onClose: close),
-                      ),
+      child: DevRigSheet(
+        position: _position,
+        isOpen: _isOpen,
+        isPage: () => _topRoute is! PopupRoute<Object?>,
+        onOpen: _slideUp,
+        onClose: close,
+        child: _buildPages(),
+      ),
+    ),
+  );
+
+  Route<Object?>? get _topRoute {
+    Route<Object?>? top;
+    // Reads the current route; returning true pops nothing.
+    _navigator.currentState?.popUntil((route) {
+      top = route;
+      return true;
+    });
+    return top;
+  }
+
+  Widget _buildPages() => ExcludeFocus(
+    excluding: !_isOpen,
+    child: Shortcuts(
+      shortcuts: WidgetsApp.defaultShortcuts,
+      child: DefaultTextEditingShortcuts(
+        child: Actions(
+          actions: WidgetsApp.defaultActions,
+          child: TapRegionSurface(
+            child: ScaffoldMessenger(
+              child: NotificationListener<NavigationNotification>(
+                onNotification: (_) {
+                  SystemNavigator.setFrameworkHandlesBack(true);
+                  return true;
+                },
+                child: HeroControllerScope.none(
+                  child: Navigator(
+                    key: _navigator,
+                    onGenerateRoute: (_) => MaterialPageRoute<void>(
+                      builder: (_) =>
+                          ToolsPage(tools: widget.tools(), onClose: close),
                     ),
                   ),
                 ),

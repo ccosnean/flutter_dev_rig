@@ -75,7 +75,7 @@ final class TrafficQuery {
     if (term.isEmpty) return true;
     final code = record.deliveredResponse?.statusCode ?? '';
     final metadata =
-        '${record.request.method} $uri $code ${record.failure?.category.name ?? ''}'
+        '${record.request.method} $uri $code ${record.failure?.category.name ?? ''} ${record.isMocked ? 'mock' : ''}'
             .toLowerCase();
     return metadata.contains(term) ||
         searchBodies &&

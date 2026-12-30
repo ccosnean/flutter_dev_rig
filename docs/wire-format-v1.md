@@ -90,7 +90,8 @@ A failure has a `category` and optional policy-filtered `message`. Categories ar
 `response`, `connection`, `connectTimeout`, `sendTimeout`, `receiveTimeout`,
 `certificate`, `cancelled`, `unknown`.
 
-An attempt has `attemptId`, `operationId`, `startedAt` and `origin` (`network`),
+An attempt has `attemptId`, `operationId`, `startedAt` and `origin` (`network`, or
+`mock` if a mock answered and nothing was sent; readers before 0.2.0 reject `mock`),
 with optional `elapsedUs`, `statusCode` and `failureCategory`. The inspector creates exactly
 one attempt per operation; the model preserves the logical-operation distinction.
 

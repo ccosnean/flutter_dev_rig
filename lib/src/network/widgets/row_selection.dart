@@ -16,6 +16,16 @@ final class RowAction {
   final String Function()? text;
 }
 
+/// A change to the selected rows that isn't applied yet.
+abstract interface class PendingEdit implements Listenable {
+  bool get canApply;
+
+  /// What the bar can type around the cursor, as a start and an end.
+  List<(String, String)> get symbols;
+
+  void type(String before, String after);
+}
+
 /// Selected rows, and what can be done with them.
 abstract interface class RowSelection implements Listenable {
   bool get isEmpty;
@@ -33,4 +43,11 @@ abstract interface class RowSelection implements Listenable {
   List<RowAction> get moreActions;
 
   void clear();
+
+  /// Set while rows are being edited.
+  PendingEdit? get edit;
+
+  void applyEdit();
+
+  void cancelEdit();
 }

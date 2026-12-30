@@ -103,10 +103,15 @@ class FloatingBarState extends State<FloatingBar> {
       final selection = widget.selections
           .where((selection) => !selection.isEmpty)
           .firstOrNull;
+      final editing = widget.selections
+          .where((selection) => selection.edit != null)
+          .firstOrNull;
       final json = widget.json;
       final Widget child;
       if (_message case final message?) {
         child = _Message(message, key: const ValueKey('message'));
+      } else if (editing case RowSelection(:final edit?)) {
+        child = _EditBar(editing, edit, key: const ValueKey('edit'));
       } else if (selection != null) {
         child = _SelectionBar(
           key: const ValueKey('selection'),
@@ -145,21 +150,102 @@ class FloatingBarState extends State<FloatingBar> {
   );
 }
 
-class _SelectionBar extends StatelessWidget {
-  const _SelectionBar({
-    required this.selection,
-    required this.onRun,
-    super.key,
-  });
+/// Finishes a change. It stays above the keyboard, however long the part is.
+class _EditBar extends StatelessWidget {
+  const _EditBar(this.selection, this.edit, {super.key});
 
   final RowSelection selection;
+
+  /// The bar is still on screen for a moment after [selection] dropped it.
+  final PendingEdit edit;
+
+  @override
+  Widget build(BuildContext context) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: BarSurface(
+        // Using the bar shouldn't close the keyboard.
+        child: TextFieldTapRegion(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+            child: ListenableBuilder(
+              listenable: edit,
+              builder: (context, _) => Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (edit.symbols.isNotEmpty)
+                    Row(
+                      children: [
+                        for (final (before, after) in edit.symbols)
+                          Expanded(
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(44, 48),
+                                padding: EdgeInsets.zero,
+                              ),
+                              onPressed: () => edit.type(before, after),
+                              child: Text(
+                                '${before.trim()}${after.isEmpty ? '' : ' $after'}',
+                                semanticsLabel: 'Insert ${before.trim()}$after',
+                                style: inspectorMono.copyWith(fontSize: 15),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  Row(
+                    spacing: 4,
+                    children: [
+                      Expanded(
+                        child: BarAction(
+                          Icons.close,
+                          'Cancel',
+                          onTap: selection.cancelEdit,
+                        ),
+                      ),
+                      Expanded(
+                        child: BarAction(
+                          Icons.check,
+                          'Apply',
+                          isMain: true,
+                          onTap: edit.canApply ? selection.applyEdit : null,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SelectionBar extends StatelessWidget {
+  /// Keeps what [selection] says now, as the bar is built again while it fades
+  /// out, when nothing is selected.
+  _SelectionBar({
+    required RowSelection selection,
+    required this.onRun,
+    super.key,
+  }) : title = selection.title,
+       detail = selection.detail,
+       actions = selection.actions,
+       more = selection.moreActions,
+       onClear = selection.clear;
+
+  final String title;
+  final String? detail;
+  final List<RowAction> actions;
+  final List<RowAction> more;
+  final VoidCallback onClear;
   final void Function(RowAction action) onRun;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final actions = selection.actions;
-    final more = selection.moreActions;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 560),
       child: BarSurface(
@@ -178,14 +264,14 @@ class _SelectionBar extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          selection.title,
+                          title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: inspectorMono.copyWith(
                             color: theme.colorScheme.onSurface,
                           ),
                         ),
-                        if (selection.detail case final detail?)
+                        if (detail case final detail?)
                           Text(
                             detail,
                             maxLines: 2,
@@ -200,7 +286,7 @@ class _SelectionBar extends StatelessWidget {
                   IconButton(
                     tooltip: 'Clear selection',
                     constraints: barIconConstraints,
-                    onPressed: selection.clear,
+                    onPressed: onClear,
                     icon: const Icon(Icons.close, size: 20),
                   ),
                 ],

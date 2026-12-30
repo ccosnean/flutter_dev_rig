@@ -1,4 +1,13 @@
-# Inspector interaction notes
+# Interaction notes
+
+Dev Rig is a sheet over the app, which stays visible and dimmed at the top, so it's clear that
+the app is still there. It closes by dragging the handle or the title bar down on any page, by
+tapping the app above it, or with the button on its first page. Further down, drags belong to the
+page. If a menu or another sheet is in front, only the handle closes Dev Rig. The app can be used
+as soon as the sheet starts to leave.
+
+The first page lists the tools. An arrow marks those that open a page. The version of Dev Rig is a
+footnote at the bottom, with its name, so it isn't taken for the version of the app.
 
 The inspector uses Material 3 with a restrained neutral surface, indigo selection,
 readable method/status pills, monospace metadata and text labels for status meaning.
@@ -46,9 +55,11 @@ margin is the target. Tapping a row selects it and a floating bar shows its acti
 each at least 56 px high and sharing the width. This works the same for headers,
 query parameters, the overview and timing.
 
-- Taps add to the selection and a second tap removes. With a mouse, a click replaces it.
-- An object or array is selected with everything in it. Tapping a row inside it narrows
-  the selection to that row.
+- A tap selects one row in place of the last one, and a second tap clears it. An object or
+  array is selected with everything in it.
+- Holding a row selects it too, and taps then add and remove rows until nothing is selected.
+  The bar says so. Screen readers have the same action. Ctrl/Cmd+click adds a row as well.
+- In this mode, a tap inside a selected object narrows the selection to that row.
 - Hold and drag selects exactly the lines passed over, and scrolls near the edges.
   Lines hidden in a collapsed object are included. A range that covers one whole object
   counts as that object.
@@ -73,6 +84,34 @@ rows and bar of a body, so values inside a value can be decoded in another sheet
 It opens as tall as its content needs, up to three quarters, and can be dragged further.
 JWTs say whether they expired and that the signature isn't verified. Redacted markers
 cannot be restored or decoded.
+
+**Mock** is next to the status in the details, with a label because it changes what the app
+gets. It opens the response in an editor, with the next request preselected. If the endpoint
+has a mock, that one opens, and Use captured starts over from the request.
+
+The editor starts with the requests to answer: method, host and path, then the query, the
+request body and how often, each with Any or the broadest choice first. It says that headers
+aren't compared, because people wonder. Status and headers are checked while typing; a body
+that isn't valid JSON is only pointed out, because sending one can be the point. Headers start
+closed, as in the details, so that the body is in view. Their rows are selected like captured ones,
+but each value has its own, as several `set-cookie` can't be joined.
+
+The body has the rows and bar of a captured one, with Edit as the main action. The selected
+part becomes a field between its neighbors, which can still be read but not tapped. A field
+with the whole body would take seconds per key. A single value has a choice of types and no
+quotes, and opens selected, so typing replaces it. Lines are edited as colored JSON, with the
+line of a mistake and keys for quotes and brackets above the keyboard. A selection that cuts
+through an object is widened to all of it, and Edit says how many lines that is. Cancel and
+Apply stay in the bar, and Save applies an open change.
+
+Headers are edited in place too. One has a field for the name and one for the value, or both as
+raw text; several are lines of text. Only one part changes at a time, so the rest can't be tapped
+meanwhile. Edit as text, next to Headers and Body, opens all of it on a page of its own.
+
+Once there are mocks, a button in the title bar of the
+list counts the ones that are on, so a forgotten one is easy to notice. Mocked requests say so in
+their status. The mocks page says whether they are saved, because that puts response data on
+the device.
 
 Build info uses the same title bar, rows and floating bar. It opens with the version, the
 fact people look for most, and lists the rest under App, Build, Device, Screen and Bundle.

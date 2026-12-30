@@ -227,6 +227,9 @@ void main() {
     expect(copied.last, 'server: nginx');
     await tap(tester, line('server: nginx'));
     await tap(tester, line('vary: Origin'));
+    expect(find.text('vary'), findsOneWidget);
+    await tester.longPress(line('server: nginx'));
+    await tester.pumpAndSettle();
     await tap(tester, find.text('Copy 2 rows'));
     expect(copied.last, 'server: nginx\nvary: Origin');
 
@@ -371,8 +374,15 @@ void main() {
         isButton: true,
         hasSelectedState: true,
         hasTapAction: true,
+        hasLongPressAction: true,
       ),
     );
+    // Tapping another replaces the selection, and holding adds to it.
+    tester.semantics.longPress(
+      find.semantics.byLabel(RegExp(r'^\$\[0\]\.id: ')),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('2 lines selected'), findsOneWidget);
     semantics.dispose();
   });
 

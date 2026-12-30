@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../example"
 
 markers=('Decode JWT' 'REDACTED' 'Close Dev Rig' 'Signing certificate'
-  'Git commit' 'shop.example')
+  'Git commit' 'shop.example' 'Mock the response')
 flutter build web --no-pub -o build/rig_off
 flutter build web --no-pub --dart-define=DEV_RIG=true -o build/rig_on
 for marker in "${markers[@]}"; do

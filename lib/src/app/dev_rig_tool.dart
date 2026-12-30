@@ -2,26 +2,30 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-/// A button on the Dev Rig page. Built-in and custom tools look the same.
+/// An item in the list Dev Rig opens on. Built-in and custom tools look the same.
 class DevRigTool {
-  /// Runs [onTap] when the button is tapped.
+  /// Runs [onTap] when the item is tapped.
   const DevRigTool({
     required this.title,
     required this.icon,
     required this.onTap,
-  });
+  }) : opensPage = false;
 
   /// Opens the page returned by [builder] inside Dev Rig.
   DevRigTool.page({
     required this.title,
     required this.icon,
     required WidgetBuilder builder,
-  }) : onTap = ((context) =>
+  }) : opensPage = true,
+       onTap = ((context) =>
            Navigator.of(context)
                .push(MaterialPageRoute<void>(builder: builder)));
 
   final String title;
   final IconData icon;
+
+  /// Whether it was made with [DevRigTool.page]. Those have an arrow.
+  final bool opensPage;
 
   /// Receives the context of the Dev Rig page, not of your app. Use it to show
   /// dialogs, snack bars or pages inside Dev Rig.

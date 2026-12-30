@@ -70,6 +70,19 @@ class JsonLineLayout {
     }
   }
 
+  /// The lines of [layout] from [start] up to [end], which it measured.
+  JsonLineLayout.part(JsonLineLayout layout, int start, int end)
+    : lines = layout.lines.sublist(start, end),
+      width = layout.width,
+      scaler = layout.scaler,
+      wrap = layout.wrap {
+    minHeight = layout.minHeight;
+    offsets = [
+      for (var i = start; i <= end; i++)
+        layout.offsets[i] - layout.offsets[start],
+    ];
+  }
+
   final List<JsonLine> lines;
   final double width;
   final TextScaler scaler;
@@ -115,11 +128,16 @@ class SliverJsonLines extends StatelessWidget {
     required this.controller,
     required this.layout,
     required this.onTap,
+    required this.onHold,
     super.key,
   });
 
   final JsonController controller;
   final JsonLineLayout layout;
+
+  /// Only for screen readers. Holding a finger is up to the page, as it can
+  /// drag over other rows.
+  final void Function(int position) onHold;
 
   /// Without a [PointerDeviceKind] the tap came from a screen reader.
   final void Function(BuildContext row, int position, PointerDeviceKind? device)
@@ -136,6 +154,7 @@ class SliverJsonLines extends StatelessWidget {
         line: layout.lines[position],
         minHeight: layout.minHeight,
         onTap: (context, device) => onTap(context, position, device),
+        onHold: () => onHold(position),
       ),
     ),
   );
@@ -147,12 +166,14 @@ class _JsonRow extends StatefulWidget {
     required this.line,
     required this.minHeight,
     required this.onTap,
+    required this.onHold,
   });
 
   final JsonController controller;
   final JsonLine line;
   final double minHeight;
   final void Function(BuildContext context, PointerDeviceKind? device) onTap;
+  final VoidCallback onHold;
 
   @override
   State<_JsonRow> createState() => _JsonRowState();
@@ -174,13 +195,8 @@ class _JsonRowState extends State<_JsonRow> {
     final expanded = canToggle && controller.isExpanded(node.index);
     final indent = _indent(line);
 
-    final keyColor = dark ? const Color(0xffa9c7ff) : const Color(0xff3858a0);
-    final valueColor = switch (node.value) {
-      String() => dark ? Colors.greenAccent.shade100 : Colors.teal.shade800,
-      num() => dark ? Colors.orange.shade200 : Colors.deepOrange.shade800,
-      bool() => scheme.primary,
-      _ => scheme.onSurfaceVariant,
-    };
+    final keyColor = jsonKeyColor(scheme);
+    final valueColor = jsonValueColor(scheme, node.value);
     final hint = !node.isContainer && controller.recognize(node) != null
         ? recognizedStyle(valueColor)
         : const TextStyle();
@@ -194,6 +210,7 @@ class _JsonRowState extends State<_JsonRow> {
       selected: selected,
       button: true,
       label: '${node.path}: ${line.text}',
+      onLongPress: widget.onHold,
       child: Material(
         color: selected
             ? scheme.primaryContainer.withValues(alpha: dark ? .45 : .6)

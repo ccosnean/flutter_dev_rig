@@ -29,7 +29,7 @@ the default tools are applied in `build` and the built-in tools check the flag a
 script covers web only, so after changing either, compare the size of a native release
 build with and without Dev Rig.
 
-`DevRigHost` stacks Dev Rig above the app with its own navigator and theme. It isn't a
+`DevRigHost` stacks Dev Rig above the app, as a sheet with its own navigator and theme. It isn't a
 MaterialApp, which would change the app's title and browser URL. While open it takes the
 back button first, and on Android it stops the covered pages from accepting the back
 gesture. Triggers listen on Flutter's global pointer route, so they see events without
@@ -110,11 +110,24 @@ Decoding happens locally. Full-content capture is selected
 with RedactionPolicy.none(); the inspector passes that policy through details,
 decoding and export without changing the portable record schema.
 
+Mocks live in `NetworkSession.mocks`, in core, so they work without the inspector and
+while capture is paused. The Dio adapter looks for one before recording a request, using the
+sanitized URL because that's what mocks are made from. It then runs the request through a
+second Dio whose HTTP adapter returns the mock, and passes the outcome on with
+`resolve` or `reject`. That way Dio itself decodes the body, applies the response type and
+validates the status, and all response and error interceptors run. The app's own HTTP adapter isn't
+wrapped, because apps cast it to configure certificates or proxies.
+
+Only `DevRig` saves mocks: core has the `MockStorage` interface, and `app/mock_storage_*`
+implements it with a file or `localStorage`. Reading is synchronous, so that saved mocks answer
+the first request of the app, which rules out `path_provider` and its method channels. The
+folder follows from the temporary directory on iOS and Android. Widget tests save nothing.
+
 The local demo API under tools/ uses dart:io outside the shared libraries. It
-supports actual HTTP tests but is not a stubbing engine inside the package.
+supports actual HTTP tests and is separate from mocks.
 Synthetic showcase fixtures use the same session store with explicit provenance.
 
 The implemented adapter follows the pinned
 [Dio interceptor API](https://pub.dev/documentation/dio/latest/dio/Interceptor-class.html).
 The v1 recording schema remains framework neutral; no future DevTools transport,
-source-stack collector, stubbing engine or contract interfaces are scaffolded.
+source-stack collector or contract interfaces are scaffolded.

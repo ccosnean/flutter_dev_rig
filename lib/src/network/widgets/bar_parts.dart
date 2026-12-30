@@ -95,18 +95,27 @@ class BarAction extends StatelessWidget {
 
   final IconData icon;
   final String label;
-  final VoidCallback onTap;
+
+  /// Null while it can't be used.
+  final VoidCallback? onTap;
   final bool isMain;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final color = isMain ? scheme.onPrimaryContainer : scheme.onSurface;
+    final color = onTap == null
+        ? scheme.onSurface.withValues(alpha: .38)
+        : isMain
+        ? scheme.onPrimaryContainer
+        : scheme.onSurface;
     return Semantics(
       button: true,
+      enabled: onTap != null,
       child: Material(
-        color: isMain ? scheme.primaryContainer : Colors.transparent,
+        color: isMain && onTap != null
+            ? scheme.primaryContainer
+            : Colors.transparent,
         borderRadius: BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_dev_rig/src/core/core.dart';
@@ -6,13 +7,15 @@ import 'package:flutter_dev_rig/src/core/core.dart';
 import '../analysis/analysis.dart';
 import '../widgets/row_selection.dart';
 import 'decoded_sheet.dart';
+import 'json_edit.dart';
 
 /// Expansion, search and selection for one JSON text.
 ///
-/// Selecting a node selects everything in it. A range covers exactly the lines
-/// dragged over, which may cut through objects.
+/// Selecting a node selects everything in it, and replaces the selection unless
+/// [isSelecting]. A range covers exactly the lines dragged over, which may cut
+/// through objects.
 class JsonController extends ChangeNotifier implements RowSelection {
-  JsonController(this.text, {this.policy}) {
+  JsonController(this.text, {this.policy, this.onEdited}) {
     try {
       final tree = JsonTreeModel(text)..expandAll(maxContainers: 50000);
       _tree = tree;
@@ -25,6 +28,9 @@ class JsonController extends ChangeNotifier implements RowSelection {
 
   final String text;
   final RedactionPolicy? policy;
+
+  /// Gets the new text after a change. Null when it can't be changed.
+  final void Function(String text)? onEdited;
 
   /// Null when [text] isn't JSON, or exceeds the explorer limits.
   JsonTreeModel? get tree => _tree;
@@ -103,6 +109,23 @@ class JsonController extends ChangeNotifier implements RowSelection {
     notifyListeners();
   }
 
+  /// Shows the text like [other], which it's an edited version of.
+  void continueFrom(JsonController other) {
+    _wrap = other._wrap;
+    final (tree, before) = (_tree, other._tree);
+    if (tree == null || before == null) return;
+    final collapsed = {
+      for (final node in before.nodes)
+        if (node.isContainer && !before.expanded.contains(node.index))
+          node.pointer,
+    };
+    if (collapsed.isEmpty) return;
+    tree.expanded.removeWhere(
+      (node) => collapsed.contains(tree.nodes[node].pointer),
+    );
+    _refreshLines();
+  }
+
   void toggleWrap() {
     _wrap = !_wrap;
     notifyListeners();
@@ -167,6 +190,11 @@ class JsonController extends ChangeNotifier implements RowSelection {
   int? _anchor;
   int? _head;
 
+  /// Whether taps add and remove rows, which starts by holding one. It ends when
+  /// nothing is selected.
+  bool get isSelecting => _selecting;
+  var _selecting = false;
+
   int? _rootOf(int node) {
     for (int? at = node; at != null; at = _tree!.nodes[at].parent) {
       if (_roots.contains(at)) return at;
@@ -179,12 +207,12 @@ class JsonController extends ChangeNotifier implements RowSelection {
 
   /// Selects the node on [line] with everything in it.
   ///
-  /// With [add], as for touch, it joins the selection. Doing it again removes
-  /// it, and picking something inside a selected node narrows down to that.
+  /// With [add] it joins the selection. Doing it again removes it, and picking something inside a selected node narrows down to that.
   void select(JsonLine line, {required bool add}) {
     final node = line.node.index;
     _anchor = _head = lineId(line);
     if (!add) {
+      _selecting = false;
       final wasOnlyThis =
           _range.isEmpty && _roots.length == 1 && _roots.contains(node);
       _roots.clear();
@@ -208,8 +236,9 @@ class JsonController extends ChangeNotifier implements RowSelection {
   }
 
   /// Starts a range at the line at [position]. With [add] it joins the
-  /// selection instead of replacing it.
+  /// selection instead of replacing it, and so do taps from then on.
   void startRange(int position, {required bool add}) {
+    _selecting = add;
     if (!add) {
       _roots.clear();
       _range = {};
@@ -231,10 +260,13 @@ class JsonController extends ChangeNotifier implements RowSelection {
       final line = _lines[i];
       final node = line.node;
       range.add(lineId(line));
-      if (node.children.isEmpty || line.closing || isExpanded(node.index)) {
+      // Without dragging, a row stands for everything in it, like for a tap. A
+      // collapsed one always does.
+      final isHeld = _selecting && from == to;
+      if (node.children.isEmpty ||
+          !isHeld && (line.closing || isExpanded(node.index))) {
         continue;
       }
-      // A collapsed line stands for everything in it.
       for (var inside = node.index; inside < _end[node.index]; inside++) {
         range.add(inside * 2);
         if (_tree!.nodes[inside].children.isNotEmpty) range.add(inside * 2 + 1);
@@ -255,6 +287,19 @@ class JsonController extends ChangeNotifier implements RowSelection {
 
   /// Turns a range that covers exactly one node into that node.
   void endRange() {
+    if (_selecting && _anchor != null && _anchor == _head) {
+      final node = _anchor! ~/ 2;
+      _range = {..._rangeBase};
+      if (_rootOf(node) == null) {
+        _range.removeWhere((id) => _isInside(id ~/ 2, node));
+        _roots
+          ..removeWhere((other) => _isInside(other, node))
+          ..add(node);
+      }
+      _rangeBase = const {};
+      notifyListeners();
+      return;
+    }
     _rangeBase = const {};
     if (_roots.isNotEmpty || _range.isEmpty) return;
     final node = _range.reduce((a, b) => a < b ? a : b) ~/ 2;
@@ -300,9 +345,92 @@ class JsonController extends ChangeNotifier implements RowSelection {
       _range.isEmpty && _roots.length == 1 ? _roots.single : null;
 
   void _selectionChanged() {
+    if (isEmpty) _selecting = false;
     if (!isEmpty) onSelect?.call();
     notifyListeners();
   }
+
+  // Editing
+
+  @override
+  JsonEdit? get edit => _edit;
+  JsonEdit? _edit;
+
+  /// The lines that [edit] is about.
+  (int, int) get editedLines {
+    final JsonPart(:first, :last) = _edit!.part;
+    final closing = _positions[last * 2 + 1];
+    return (_positions[first * 2]!, closing ?? _positions[last * 2]!);
+  }
+
+  /// What is changed together when the selection is edited. It can be more than
+  /// the selection, because half an object can't be edited.
+  JsonPart get _selectedPart {
+    final nodes = _roots.followedBy(_range.map((id) => id ~/ 2));
+    return _tree!.partAround(nodes.reduce(math.min), nodes.reduce(math.max));
+  }
+
+  int _partLineCount(JsonPart part) =>
+      _linesBefore[_end[part.last]] - _linesBefore[part.first];
+
+  void startEdit() {
+    final part = _selectedPart;
+    _tree!.reveal(part.first);
+    _refreshLines();
+    _edit = JsonEdit(_tree!, part);
+    notifyListeners();
+  }
+
+  @override
+  void cancelEdit() {
+    final edit = _edit;
+    if (edit == null) return;
+    _edit = null;
+    notifyListeners();
+    // Its text field is still on screen in this frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => edit.dispose());
+  }
+
+  @override
+  void applyEdit() {
+    if (_edit case final edit? when edit.canApply) onEdited!(edit.result);
+  }
+
+  @override
+  void dispose() {
+    _edit?.dispose();
+    super.dispose();
+  }
+
+  /// The selected nodes, or null if there are only parts of some.
+  Set<int>? get _removable {
+    final result = {..._roots};
+    final nodes = {for (final id in _range) id ~/ 2}.toList()..sort();
+    var end = 0;
+    for (final node in nodes) {
+      if (node < end || _rootOf(node) != null) continue;
+      end = _end[node];
+      for (var inside = node; inside < end; inside++) {
+        if (_rootOf(inside) != null) continue;
+        if (!_range.contains(inside * 2) ||
+            _tree!.nodes[inside].children.isNotEmpty &&
+                !_range.contains(inside * 2 + 1)) {
+          return null;
+        }
+      }
+      result.add(node);
+    }
+    return result.contains(0) ? null : result;
+  }
+
+  RowAction? get _removeAction => switch (_removable) {
+    final nodes? when onEdited != null => RowAction(
+      'Remove',
+      Icons.delete_outline,
+      (_) => onEdited!(_tree!.removeAll(nodes)),
+    ),
+    _ => null,
+  };
 
   int _lineCount(int node) => _linesBefore[_end[node]] - _linesBefore[node];
 
@@ -370,13 +498,24 @@ class JsonController extends ChangeNotifier implements RowSelection {
       : null;
 
   @override
-  String? get detail => _recognized?.reading;
+  String? get detail =>
+      _recognized?.reading ??
+      (_selecting && singleNode != null ? 'Tap more rows to add them' : null);
 
   @override
   List<RowAction> get actions {
     final single = singleNode;
     if (single == null) {
       return [
+        if (onEdited != null)
+          RowAction(
+            switch (_partLineCount(_selectedPart)) {
+              1 => 'Edit line',
+              final count => 'Edit $count lines',
+            },
+            Icons.edit_outlined,
+            (_) => startEdit(),
+          ),
         RowAction.copy(
           selectedLineCount == 1
               ? 'Copy line'
@@ -384,10 +523,13 @@ class JsonController extends ChangeNotifier implements RowSelection {
           Icons.copy,
           () => selectedLines,
         ),
+        ?_removeAction,
       ];
     }
     final node = _tree!.nodes[single];
     return [
+      if (onEdited != null)
+        RowAction('Edit', Icons.edit_outlined, (_) => startEdit()),
       RowAction.copy(
         node.value is Map
             ? 'Copy object'
@@ -397,10 +539,11 @@ class JsonController extends ChangeNotifier implements RowSelection {
         Icons.copy,
         () => _valueOf(single),
       ),
-      RowAction.copy('Copy line', Icons.short_text, () {
-        final line = _tree!.subtreeLines(single).first;
-        return '${line.prefix}${line.value}';
-      }),
+      if (onEdited == null)
+        RowAction.copy('Copy line', Icons.short_text, () {
+          final line = _tree!.subtreeLines(single).first;
+          return '${line.prefix}${line.value}';
+        }),
       ?decodeAction(_recognized, policy: policy),
       if (node.children.isNotEmpty)
         isExpanded(single)
@@ -415,6 +558,7 @@ class JsonController extends ChangeNotifier implements RowSelection {
     if (single == null) return const [];
     final node = _tree!.nodes[single];
     return [
+      ?_removeAction,
       if (node.parent != null)
         RowAction('Select parent', Icons.north_west, (_) => selectParent()),
       if (node.parent != null)
@@ -435,6 +579,7 @@ class JsonController extends ChangeNotifier implements RowSelection {
     _range = {};
     _anchor = null;
     _head = null;
+    _selecting = false;
     notifyListeners();
   }
 

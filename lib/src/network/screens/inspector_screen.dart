@@ -6,6 +6,8 @@ import 'package:flutter_dev_rig/src/core/core.dart';
 
 import '../analysis/analysis.dart';
 import '../design/inspector_style.dart';
+import '../mocks/mock_editor.dart';
+import '../mocks/mocks_page.dart';
 import '../traffic/traffic_controller.dart';
 import '../traffic/traffic_page.dart';
 import '../widgets/copy_action.dart';
@@ -62,11 +64,21 @@ class _NetworkInspectorScreenState extends State<NetworkInspectorScreen> {
             session: widget.session,
             id: record.id,
             policy: widget.session.sanitizer.policy,
+            onMock: _mock,
           ),
         ),
       ),
     );
   }
+
+  void _mock(CapturedOperation record) => unawaited(
+    editMockFor(
+      context,
+      record,
+      session: widget.session,
+      endpointRules: widget.endpointRules,
+    ),
+  );
 
   Future<void> _export() async {
     final text = exportRecording(
@@ -191,6 +203,7 @@ class _NetworkInspectorScreenState extends State<NetworkInspectorScreen> {
               key: ValueKey(record.id),
               record: record,
               redactionPolicy: widget.session.sanitizer.policy,
+              onMock: () => _mock(record),
             ),
             null => const _EmptyDetail(),
           },
@@ -212,6 +225,16 @@ class _SessionActions extends StatelessWidget {
       listenable: inspector._traffic,
       builder: (context, _) => Row(
         children: [
+          if (session.mocks.all.isNotEmpty)
+            IconButton(
+              tooltip: 'Mocks',
+              onPressed: () => unawaited(openMocks(context, session)),
+              icon: Badge.count(
+                count: session.mocks.enabledCount,
+                isLabelVisible: session.mocks.enabledCount > 0,
+                child: const Icon(Icons.alt_route),
+              ),
+            ),
           IconButton(
             tooltip: session.captureEnabled
                 ? 'Pause capture'
@@ -288,7 +311,9 @@ class _DetailRoute extends StatelessWidget {
     required this.session,
     required this.id,
     required this.policy,
+    required this.onMock,
   });
+  final void Function(CapturedOperation record) onMock;
   final RedactionPolicy policy;
   final NetworkSessionView session;
   final String id;
@@ -313,6 +338,7 @@ class _DetailRoute extends StatelessWidget {
                   record: record,
                   redactionPolicy: policy,
                   onBack: () => Navigator.of(context).maybePop(),
+                  onMock: () => onMock(record),
                 ),
               ),
             );

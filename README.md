@@ -7,9 +7,10 @@ builds. Hold two fingers on the screen, anywhere in the app, and pick a tool.
 
 - **[Network](#network):** every request your app makes, with JSON you can explore, and
   tokens, cookies and other headers decoded. Copy anything, or a whole request as cURL.
+  [Mock a response](#mock-a-response) to see how your app handles it.
 - **[Build info](#build-info):** exactly which build is installed and what it runs on,
   ready to paste into a bug report.
-- **[Your own tools](#your-own-tools):** a button and a callback, or a page.
+- **[Your own tools](#your-own-tools):** a title and a callback, or a page.
 
 ## Install
 
@@ -54,7 +55,8 @@ Dev Rig is off unless you turn it on, in debug builds too:
 flutter run --dart-define=DEV_RIG=true
 ```
 
-Then **hold two fingers on the screen**, or **tap five times fast in one spot**.
+Then **hold two fingers on the screen**, or **tap five times fast in one spot**. Dev Rig
+opens as a sheet over your app. Drag it down by the handle or the title to close it.
 
 It works with any router, because Dev Rig has its own navigator above your app.
 
@@ -73,14 +75,57 @@ where the list and the details sit side by side.
   or a tree of hosts and paths.
 - **Read it:** swipe between overview, request, response and timing. JSON opens fully
   expanded, with folding, wrapping and a search that also looks inside folded parts.
-- **Copy it:** tap rows to select them, or hold and drag over a range. Tapping an object
-  selects all of it. Copy the value, the line, its key, JSONPath or JSON Pointer.
-- **Share it:** copy a request as cURL or JSON, or the whole session. Nothing is written
-  to disk or uploaded.
+- **Copy it:** tap a row to select it, and all of it for an object. Hold a row to select
+  several, by dragging or with more taps. Copy the value, the line, its key, JSONPath or JSON Pointer.
+- **Share it:** copy a request as cURL or JSON, or the whole session. Nothing is
+  uploaded, and only [mocks](#mock-a-response) are written to disk.
 
 With a keyboard: Ctrl/Cmd+F searches, arrow keys move and fold, Shift+arrows and
 Shift+click extend the selection, Ctrl/Cmd+C copies and Esc clears. In the list,
 Alt+Up/Down goes to the next request.
+
+### Mock a response
+
+Open a request and tap **Mock**. Change the status, headers or body, and choose whether the
+next request like it gets this response, or every one. Nothing is sent to the server, and the
+list shows the answer as `Mock 500`.
+
+<img src="https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/screenshots/mock.png" alt="The mock editor with the requests to answer, status, headers and body" width="260">
+
+- In the body, tap a value or an object and **Edit** it in place. Text is edited without
+  quotes, and a value can become a number, `true`, `false` or `null`. Hold a line to edit or
+  remove several. Parts over 10,000 characters can only be replaced as a whole, because typing
+  in them is slow.
+- Headers work the same way: edit one as a name and value or as raw text, hold a row to edit or
+  remove several, or add one.
+- **Edit as text** opens all headers or the whole body on a page of its own.
+- A mock answers requests with the same method, host and path. It can also ask for the same
+  query or request body, which tells GraphQL calls apart. Headers are never compared. If one of
+  your [endpoint rules](#group-endpoints) matches, the mock can cover the whole group.
+- If several mocks match, the one that asks for the most answers.
+- The button with the arrows next to **Pause capture** lists your mocks, to switch, change or
+  delete them. A mock for the next request switches off after it, and can be used again.
+- Your app can't tell the difference: `validateStatus`, response types and your interceptors
+  work as usual, so a mocked 401 can start your token refresh.
+- Mocks are saved on the device and still work after a restart, from the first request on.
+  The log says when some are on. They include response data, so if that shouldn't be on
+  disk, pass `keepMocks: false` to `DevRig.useSession`.
+
+If an interceptor of yours rewrites response bodies, the captured body is what it made of
+them. A mock goes through it again, so change the body back to what the server sends.
+
+You can also add them in code, in tests for example:
+
+```dart
+session.mocks.save(
+  ResponseMock(
+    method: 'GET',
+    origin: 'https://api.example.com',
+    path: '/v1/cart',
+    statusCode: 503,
+  ),
+);
+```
 
 ### What it decodes
 
@@ -141,8 +186,9 @@ NetworkTool(
 
 Call `attachDio` after adding interceptors that change requests, so Dev Rig sees the
 result. The interceptor uses private weak request identity; it does not write
-into `RequestOptions.extra`, replace responses, consume streams, retry, or alter
-Dio's error handling. Later interceptors that clone request options or short-circuit
+into `RequestOptions.extra`, consume streams, retry, or alter Dio's error handling. It
+replaces responses only for the mocks you add; interceptors after it don't see those
+requests. Later interceptors that clone request options or short-circuit
 remaining callbacks can limit what it observes. Redirect hops are not separate
 attempts. Browser visibility is subject to CORS and browser header restrictions.
 
@@ -177,7 +223,7 @@ Set the commit with `--dart-define=GIT_COMMIT=$(git rev-parse --short HEAD)`.
 
 ## Your own tools
 
-<img src="https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/docs/images/tools-page.png" alt="Dev Rig tools page with built-in and custom buttons" width="260">
+<img src="https://raw.githubusercontent.com/ccosnean/flutter_dev_rig/main/docs/images/tools-page.png" alt="Dev Rig as a sheet over an app, with a list of built-in and custom tools" width="260">
 
 Built-in and custom tools look the same:
 
